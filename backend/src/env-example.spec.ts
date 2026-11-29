@@ -13,7 +13,7 @@ function sourceFiles(dir: string): string[] {
     if (entry.isDirectory()) {
       return sourceFiles(path);
     }
-    return /\.ts$/.test(entry.name) && !/\.spec\.ts$/.test(entry.name)
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
       ? [path]
       : [];
   });

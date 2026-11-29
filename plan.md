@@ -327,7 +327,7 @@ The books:
 
 What the finance lead sees:
 
-- [ ] A1 API (extended 2026-11-29 for the role's "permissions, validation
+- [x] A1 API (extended 2026-11-29 for the role's "permissions, validation
       and handling concurrent requests"): NestJS controllers for the read
       endpoints, starting a load, and previewing and making a decision; zod
       validation of every input; typed errors; a guard for the two roles,

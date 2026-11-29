@@ -1224,3 +1224,70 @@ them by age (not due, 1 to 30, 31 to 60, 61 to 90, over 90 days).
   under 1 ms. An account's lines are sorted before the page is cut, which
   is fine for hundreds of lines and would become keyset paging for
   hundreds of thousands.
+
+## D84 — One shape for every error, and nothing of the system in it (2026-11-29)
+
+Every answer that is not a success is `{ error: { code, message, details? } }`.
+The codes are `validation_error` (400), `unauthorized` (401), `forbidden`
+(403), `not_found` (404), `conflict` (409), `unavailable` (503) and
+`internal_error` (500). A filter turns whatever is thrown into that shape.
+
+- **Reason:** the interface decides by the code and shows the message; a
+  person can read the message; nobody has to parse a framework's page.
+- **A fault of the system says nothing about itself.** Anything that is
+  not thrown on purpose becomes `internal_error` with a fixed sentence,
+  and the log gets the error's name only. A test renames a table and
+  checks that no word of the statement reaches the caller.
+- **A validation error names the field and what was expected**, never
+  what was sent.
+- **Added to the planned codes:** `unauthorized`, for a call that names no
+  role, and `unavailable`, for the database, the queue or the export
+  folder being out of reach.
+
+## D85 — Input is checked with zod at the controller; answers are described by classes (2026-11-29)
+
+Each route parses its parameters, query and body with a zod schema before
+anything uses them; what the schema does not name is dropped. The shape
+of an answer is a class with a Swagger decorator per field.
+
+- **Reason for two tools:** zod checks what arrives, at run time, and
+  gives the reason per field. Swagger describes what goes out, from the
+  same code that sends it (D74). Neither does the other's job well.
+- **Dependency:** `zod`, named in the working agreement from the start.
+- **Found by a test:** a date of the wrong shape reached a conversion
+  that throws, and the API answered 500. A well-formed date that does not
+  exist (30 February) and text that is no date now each get one message.
+- **The answer to a decision is checked twice:** its shape by zod, its
+  meaning (is this an expense account of the chart?) by the decision
+  rules, which answer with the same error shape.
+
+## D86 — The role comes in a header, and the server enforces it (2026-11-29)
+
+`x-role: finance_lead` or `x-role: tax_advisor`. A guard refuses a call
+without a known role (401) and a role that may not call the route (403).
+Liveness, readiness and the documentation ask for no role.
+
+- **What each may do:** the tax advisor reads the trial balance, the open
+  items and the lineage. Loads, quality and decisions are the finance
+  lead's, reading included.
+- **This is not authentication,** and the README says so under "Left
+  out": anyone who can reach the port can name any role. The boundary is
+  enforced on the server all the same, so that sign-in can be put in front
+  of it without touching a route.
+- **Masking of bank account numbers** for the tax advisor has nothing to
+  act on yet: no route returns one.
+- **Who answered a decision** is recorded as the role, since there are no
+  users.
+
+## D87 — Concurrent requests are settled by the database and the queue (2026-11-29)
+
+No lock in the application. Two answers to one decision at the same
+moment: the decision row is locked, one is applied, the other sees the
+result (the same answer is refused with `conflict`; a different one is
+applied after it, and both stay in the history). Two starts of one load:
+one job, because the job's id is the tenant and the batch.
+
+- **Tested through HTTP** with both requests sent at once.
+- **Readiness** (`/api/ready`) asks the database and the queue, each with
+  two seconds to answer, and names what is down. Liveness does not depend
+  on either.

@@ -57,4 +57,9 @@ export class LoadsService {
     this.logger.log('Load queued', { jobId, tenantId, batch });
     return { jobId, queued: true };
   }
+
+  /** Whether a load of the batch is in the queue: waiting or being tried. */
+  async isQueued(tenantId: string, batch: string): Promise<boolean> {
+    return (await this.queue.getJob(loadJobId(tenantId, batch))) !== undefined;
+  }
 }

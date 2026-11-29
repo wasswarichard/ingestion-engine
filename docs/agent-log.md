@@ -666,3 +666,35 @@ will not be later.
   which does not exist yet. Reworded to what is true today.
 - **Not built here:** the interface and the API for these reports (A1,
   U2); they call the same functions.
+
+### 27. The API (A1, 2026-11-29)
+
+- **The tests found a 500 the agent had written.** A date of the wrong
+  shape was checked by a pattern and then, regardless, handed to a
+  conversion that throws. Three of the 66 first tests failed on it. The
+  first fix made the API answer 400 with two messages for one field; the
+  test wanted one, and the agent fixed the schema, not the expectation.
+- **A test the agent wrote badly, and replaced.** One test for "which
+  partners can be named" updated a row, swallowed the error and then
+  asserted that nothing existed. It passed and proved nothing. The agent
+  saw it on rereading the file before the first run was even analysed,
+  and wrote a real one.
+- **An existing test turned out to be flaky.** A verify test listed all
+  scratch databases before and after. Since the reports increment other
+  test files create such databases at the same moment. It failed once in
+  a full run. It now names its own database and looks for that one;
+  `verifyExport` takes the name as an optional argument for that.
+- **Coverage fell on compiler-generated branches, as before.** A field
+  typed by a class makes the compiler emit a check that only ever goes
+  one way. The agent typed such fields by the report's interface and kept
+  the class in the Swagger decorator. No ignore comment; the three lines
+  that were really untested got tests.
+- **The test database and the running application share one Redis.** The
+  agent noticed before writing the first API test that a load queued by a
+  test would be picked up by the worker of the Compose stack, against the
+  wrong database. Every API test therefore uses its own key prefix.
+- **Checked in the running stack, not only in tests:** the trial balance
+  of the loaded first export through HTTP as the tax advisor, a refusal
+  for the same role on decisions, and the list of loads.
+- **Promise kept:** before pushing, the commit is checked out clean and
+  typechecked, after the hidden folder of the previous increment.
