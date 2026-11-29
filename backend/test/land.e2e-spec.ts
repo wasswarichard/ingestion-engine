@@ -308,7 +308,7 @@ describe('stage 1: landing an export', () => {
 
       await expectFailure(
         'not_json',
-        /bank_transactions\.json could not be read as a bank statement/,
+        /^bank_transactions\.json could not be read as a bank statement: it is not valid JSON\.$/,
       );
     });
 
