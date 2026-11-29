@@ -31,7 +31,8 @@ merged; this section is updated with each one.
 | Stage 4, the journal: posting rules, holds for what needs a decision, reversals for corrections | done |
 | Stage 5, the bank statement: matching rules, payments and fees booked, holds for the rest | done |
 | Decisions: raised from what waits, previewed, applied, changed; all eight kinds (expense accounts, the cent, exchange-rate differences, payments without an invoice, overpayments, reduced invoices, the duplicate partner, the missing country) | done |
-| Background jobs on a queue with retries and resume; reports, results | planned (B9, B10) |
+| Background jobs: loads on a queue (BullMQ, Redis) with retries, takeover after a crash, one load per tenant at a time | done |
+| Reports, results | planned (B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |
 
 ## Who it is for
@@ -59,6 +60,20 @@ docker compose up --build
 Then open <http://localhost:3000>. If port 3000 is taken:
 `APP_PORT=3100 docker compose up --build`.
 
+This starts four containers: the application, a worker that runs the
+loads, PostgreSQL and Redis. Until the interface has its button, a load is
+started from a second terminal, the first export before the later one:
+
+```bash
+docker compose exec app node dist/src/main.js load base
+```
+
+```bash
+docker compose exec app node dist/src/main.js load delta-2026-10-31
+```
+
+`docker compose logs -f worker` shows each stage as it finishes.
+
 At this stage the page shows that the API is running and that no export has
 been loaded.
 
@@ -69,7 +84,7 @@ database. The backend tests run against real PostgreSQL: each test file
 creates its own database on the Compose server and drops it afterwards.
 
 ```bash
-docker compose up -d db   # PostgreSQL on 127.0.0.1:54329
+docker compose up -d db redis   # PostgreSQL on 127.0.0.1:54329, Redis on 127.0.0.1:63799
 npm run setup        # install backend and frontend dependencies
 npm run typecheck    # TypeScript, both applications
 npm run lint         # oxlint, and prettier on the backend
@@ -169,14 +184,19 @@ flowchart LR
         subgraph app["app container"]
             ui["React app<br/>(static files)"]
             api["NestJS API<br/>/api"]
-            pipe["Import pipeline<br/>(planned)"]
         end
+        subgraph worker["worker container (same image)"]
+            pipe["Import pipeline"]
+        end
+        queue[("Redis<br/>the job queue")]
         db[("PostgreSQL 16")]
         files[/"export/ folder<br/>mounted read-only"/]
     end
     user -->|browser| ui
     ui -->|same origin| api
     api --> db
+    api -->|"load this batch"| queue
+    queue --> pipe
     pipe --> db
     files --> pipe
 ```

@@ -514,3 +514,33 @@ will not be later.
   read), not fixed here.
 - **Not verified:** the EUR amounts of dollar payments against what the
   bank actually credited. The export does not contain it (D67).
+
+### 22. Background jobs on a queue (B9, 2026-11-29)
+
+- **Three things the agent believed about the library were out of date,
+  and each was settled by reading the installed code.** BullMQ no longer
+  ships its Redis client; under ES modules it cannot load one itself
+  (D73); and the check for stopped workers is shared between all workers
+  of a queue, at the interval of whichever looked last. The third cost the
+  most: a test in which a second worker takes a load over timed out, and
+  the cause was the test's own first worker, which had the default
+  interval of 30 seconds. The agent wrote a probe outside the application,
+  watched it fail the same way, and read the worker's source before
+  changing anything.
+- **A design dropped before it ran.** The first way to keep two processes
+  from migrating at once was a lock around the migrations. Listing the
+  tests that create a database showed one with a pool of a single
+  connection, on which that lock would have waited for itself for ever.
+  The agent replaced the design (D71) instead of enlarging the test's pool.
+- **A count copied from a log instead of counted.** One expectation said
+  17 raw rows; the fixture has 10 (the 17 was lines including headers,
+  from another test's output). The test failed, the agent counted the
+  fixture by hand, and corrected the expectation with the count in a
+  comment. The rule "work it out before running" was broken once here.
+- **Tried for real, not only in tests.** In Compose, on the real export,
+  the worker was killed with `docker compose kill` during the fifth stage.
+  The outcome is in D70. Counts only were printed.
+- **The takeover test was run three times in a row** before it was called
+  stable, because it depends on timers.
+- **Not covered:** Redis itself being unreachable while a load runs. The
+  worker logs the error and BullMQ reconnects; no test stops Redis.

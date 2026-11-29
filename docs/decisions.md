@@ -946,3 +946,67 @@ neither), and the partner without a country.
   is booked. Loading the partner file again therefore finds no change.
 - **A changed country** reverses the zero-rated bookings of that partner
   and books them again under the rule of the new country.
+
+## D70 — The queue delivers; the database decides (2026-11-29)
+
+How D66 was built. A load is a BullMQ job whose id is the tenant and the
+batch. The worker is a second process of the same image. What each part is
+trusted with:
+
+- **Redis, the queue:** that a load is waiting, its retries with backoff
+  (three attempts, 5 then 10 seconds), and noticing a worker that stopped.
+  It holds the tenant id and the batch name; nothing of the export.
+- **PostgreSQL:** everything that must be right. A stage is one
+  transaction and a done stage is skipped, so a job delivered twice does
+  nothing twice. One load per tenant at a time is an advisory lock held by
+  the worker's database session, which the database releases when that
+  session ends, however it ends.
+- **Reason:** a queue delivers at least once and knows nothing of the
+  data. A lock in Redis can run out while its holder still works; the
+  database's cannot.
+- **Only the unexpected is retried.** A file at fault fails once, with its
+  reason.
+- **The job is not the record.** It is removed when it ends; the run and
+  its stages in the database are what the finance lead sees.
+- **Tried in Compose on the real export:** the worker was killed during
+  the fifth stage. Another took the load over about a minute after the kill, skipped the
+  four finished stages, did the fifth again and finished: 1,690 invoices
+  and 43 decisions, as `verify` gives.
+- **Cost:** a takeover takes up to about a minute at the default claim of
+  30 seconds. Shorter is a setting; a load that takes seconds does not
+  need it.
+
+## D71 — One process migrates; the others wait (2026-11-29)
+
+The application applies migrations when it starts. The worker and the
+`load` command change nothing and wait until every migration their code
+knows is recorded as applied; after a minute they stop with a reason.
+
+- **Reason:** two processes of one image start at the same moment.
+- **Rejected:** a lock around the migrations. The first version held it on
+  one connection while the migrations ran on others, and would have hung
+  with a pool of one connection. An existing test uses such a pool, which
+  is how it was seen before anything ran.
+
+## D72 — A later export waits for the earlier ones (2026-11-29)
+
+A batch is refused, with a reason and without a retry, until every
+earlier batch in the export folder is loaded.
+
+- **Reason:** the later export corrects the earlier one. Loaded first, its
+  corrections would be read as new invoices and the first export's rows
+  as the corrections.
+- **Where:** in the function every caller uses, not in the queue, so
+  `verify` and the command line are covered too.
+
+## D73 — BullMQ gets its Redis client through its own hook (2026-11-29)
+
+BullMQ 6 loads `ioredis` with `require()`, which this ES-module build
+does not have. The client is constructed in `jobs/redis-client.ts` and
+handed over through `RedisConnection.clientFactory`, the hook BullMQ
+documents for it.
+
+- **Rejected:** passing a ready connection to every queue and worker.
+  BullMQ then leaves closing it to the caller, in each place.
+- **Found by:** the first test run. The agent's knowledge of the library
+  predated this change; it read the installed source instead of guessing.

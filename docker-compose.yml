@@ -1,7 +1,7 @@
 # The one documented command:  docker compose up --build
 # Then open http://localhost:3000
 #
-# Both ports are bound to 127.0.0.1 only: nothing is reachable from another
+# All ports are bound to 127.0.0.1 only: nothing is reachable from another
 # machine. The credentials below are for this local database and nothing
 # else.
 name: ingestion-engine
@@ -25,13 +25,31 @@ services:
       timeout: 3s
       retries: 30
 
-  app:
+  # The job queue. It holds which batch of which tenant is to be loaded,
+  # and nothing of the export itself.
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-63799}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app: &app
     build: .
     depends_on:
       db:
         condition: service_healthy
-    environment:
+      redis:
+        condition: service_healthy
+    environment: &app-environment
       DATABASE_URL: postgres://ingestion:ingestion@db:5432/ingestion
+      REDIS_URL: redis://redis:6379
       EXPORT_DIR: /app/export
       # Least severe level that is written: verbose, debug, log, warn, error.
       LOG_LEVEL: ${LOG_LEVEL:-log}
@@ -42,5 +60,12 @@ services:
       # not part of the repository.
       - ./export:/app/export:ro
 
+  # The same image, running the loads the application queues.
+  worker:
+    <<: *app
+    command: ['node', 'dist/src/main.js', 'worker']
+    ports: []
+
 volumes:
   db-data:
+  redis-data:

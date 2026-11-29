@@ -373,8 +373,9 @@ Do not ask; apply the rule.
   decision applied). A unit is either fully visible or not at all.
 - **Idempotency is by natural key and content hash**, enforced by unique
   constraints, not by "check then insert" in code.
-- **One run at a time per tenant**, enforced by an advisory lock; a second
-  start reports the running one instead of racing it.
+- **One run at a time per tenant**, enforced by an advisory lock in the
+  database; a second load waits. A queue delivers at least once, so every
+  job must be safe to run again: that safety lives in the stages.
 - **A reference between tenant tables includes the tenant.** Row-level
   security checks the row that is written, not what it points to. Every
   foreign key to a tenant table gets a second key over `(tenant_id, column)`

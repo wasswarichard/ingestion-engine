@@ -281,7 +281,7 @@ The books:
       dollar payments, the 33 payments that name no invoice, the
       overpayments and reduced invoices (acknowledged), the duplicate
       partner and the partner without a country.
-- [ ] B9 Background jobs on a queue (changed 2026-11-29 at the owner's
+- [x] B9 Background jobs on a queue (changed 2026-11-29 at the owner's
       request, to match the role's "queues, safe retries and recovery from
       partial failures"; it replaces the in-process worker of D25): BullMQ
       on Redis through `@nestjs/bullmq`; one job per batch; a job is

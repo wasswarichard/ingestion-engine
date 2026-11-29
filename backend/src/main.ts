@@ -2,8 +2,13 @@ import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { getConnectionToken } from '@nestjs/sequelize';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
+import { queueLoad } from './jobs/cli.js';
+import { LoadsService } from './jobs/loads.service.js';
+import { LoadCommandModule, WorkerModule } from './jobs/worker.module.js';
+import { SchemaGate } from './db/schema.gate.js';
 import { createLogger } from './logging/logger.js';
 import { main as verifyMain } from './verify/main.js';
 
@@ -20,8 +25,10 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
   new Logger('Bootstrap').log('Listening', { port: Number(port) });
 }
-// `node dist/src/main verify` checks an export instead of serving.
-if (process.argv[2] === 'verify') {
+// `node dist/src/main verify` checks an export instead of serving;
+// `worker` runs the queued loads; `load <batch>` queues one.
+const command = process.argv[2];
+if (command === 'verify') {
   Logger.overrideLogger(
     createLogger({
       ...process.env,
@@ -29,6 +36,32 @@ if (process.argv[2] === 'verify') {
     }),
   );
   process.exitCode = await verifyMain(process.env, console.log);
+} else if (command === 'worker') {
+  const worker = await NestFactory.createApplicationContext(WorkerModule, {
+    logger: createLogger(),
+  });
+  // On SIGTERM the running load finishes its attempt before the exit.
+  worker.enableShutdownHooks();
+  new Logger('Bootstrap').log('Worker started');
+} else if (command === 'load') {
+  const context = await NestFactory.createApplicationContext(
+    LoadCommandModule,
+    {
+      logger: createLogger({
+        ...process.env,
+        LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
+      }),
+    },
+  );
+  await context.get(SchemaGate).ready();
+  process.exitCode = await queueLoad(
+    context.get(getConnectionToken()),
+    context.get(LoadsService),
+    process.argv[3],
+    process.env,
+    console.log,
+  );
+  await context.close();
 } else {
   await bootstrap();
 }
