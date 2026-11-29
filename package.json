@@ -1,0 +1,18 @@
+{
+  "name": "ingestion-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "First version of an engine that migrates a company's books from an accounting export: posted, matched against the bank, traceable to the source row.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "npm ci --prefix backend && npm ci --prefix frontend",
+    "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend",
+    "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
+    "test": "npm run test --prefix backend && npm run test:e2e --prefix backend && npm run test --prefix frontend",
+    "coverage": "npm run test:cov --prefix backend && npm run test:cov --prefix frontend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend"
+  }
+}

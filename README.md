@@ -1,0 +1,215 @@
+# Ingestion engine
+
+The first version of an engine that moves a company's books from the export
+of its old accounting system into new books: every invoice and payment
+posted against the chart of accounts, matched against the bank statement,
+and every number traceable to the source row it came from.
+
+It is built for one customer and one export: Nordlicht Werkzeuge GmbH, a
+fictional German tool wholesaler with about 100 customers and 60 suppliers.
+The task is in [requirements/case-study.html](requirements/case-study.html);
+the data is described in [export/README.md](export/README.md).
+
+## Status
+
+**2026-11-29: bootstrap.** The repository, the two applications, the checks
+and the one-command run are in place. The import pipeline is not built yet.
+[plan.md](plan.md) lists every increment and ticks them off as they are
+merged; this section is updated with each one.
+
+| Part | State |
+| --- | --- |
+| Backend (NestJS) with a health endpoint, tests, lint, coverage gate | done |
+| Frontend (React) with a status screen in three states, tests, coverage gate | done |
+| One command: `docker compose up --build` | done |
+| Database schema and migrations | planned (B1) |
+| Landing, parsing, validation, invoice versions | planned (B2 to B5) |
+| Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
+| Resumable runs, reports, results | planned (B9, B10) |
+| API and screens for the finance lead | planned (A1, U1 to U3) |
+
+## Who it is for
+
+The finance lead of Nordlicht Werkzeuge. During onboarding they have one
+goal: get the books into the new system and be able to stand behind every
+number. They need to:
+
+1. see their books: every invoice and payment posted, and the open items
+   (who owes them, whom they owe);
+2. know how good the result is: what loaded, what did not, what the system
+   was unsure about;
+3. decide what only they can decide, and see the effect of each decision;
+4. show their tax advisor where any number came from.
+
+## Run it
+
+Requirements: Docker. Put the export folder you received next to this file
+as `export/` (the data is not part of the repository, see "Customer data").
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:3000>. If port 3000 is taken:
+`APP_PORT=3100 docker compose up --build`.
+
+At this stage the page shows that the API is running and that no export has
+been loaded.
+
+## Develop and test
+
+Requirements: Node 24 (`nvm use` reads `.nvmrc`) and Docker for the
+database.
+
+```bash
+npm run setup        # install backend and frontend dependencies
+npm run typecheck    # TypeScript, both applications
+npm run lint         # oxlint, and prettier on the backend
+npm run test         # backend unit and HTTP tests, frontend tests
+npm run coverage     # the same with the 90 percent threshold
+npm run build        # production builds
+```
+
+To work on both applications with reload:
+
+```bash
+npm run start:dev --prefix backend     # API on http://localhost:3000
+npm run dev --prefix frontend          # UI on http://localhost:5173
+```
+
+The UI always calls `/api` on its own origin; in development Vite forwards
+that to the backend.
+
+## How it is laid out
+
+```text
+requirements/   the task as Agent F wrote it (never edited)
+export/         the customer's export; only its README is in Git
+backend/        NestJS API and, from increment B1, the import pipeline
+frontend/       React application for the finance lead
+docs/           decisions, agent log; later: customer, design, results
+CLAUDE.md       the working agreement the coding agent follows
+plan.md         the increments, their order and their state
+```
+
+Both applications were generated with the official tools (`nest new` and
+`npm create vite -- --template react-ts`) and then reduced to what this
+project needs.
+
+## Architecture
+
+What runs after `docker compose up --build`:
+
+```mermaid
+flowchart LR
+    user["Finance lead<br/>tax advisor (read-only)"]
+    subgraph machine["One machine, bound to 127.0.0.1"]
+        subgraph app["app container"]
+            ui["React app<br/>(static files)"]
+            api["NestJS API<br/>/api"]
+            pipe["Import pipeline<br/>(planned)"]
+        end
+        db[("PostgreSQL 16")]
+        files[/"export/ folder<br/>mounted read-only"/]
+    end
+    user -->|browser| ui
+    ui -->|same origin| api
+    api --> db
+    pipe --> db
+    files --> pipe
+```
+
+No arrow leaves the machine: the running system makes no outbound request.
+
+The pipeline (planned, [plan.md](plan.md) section 3). Each stage can be run
+again without changing the result:
+
+```mermaid
+flowchart LR
+    A["1 Land<br/>file hash,<br/>raw rows with line numbers"] --> B["2 Parse and validate<br/>typed values,<br/>typed issues"]
+    B --> C["3 Resolve<br/>partners,<br/>invoice versions"]
+    C --> D["4 Post<br/>journal entries<br/>by named rules"]
+    D --> E["5 Match<br/>bank to invoices,<br/>certain or proposed"]
+    E --> F["6 Decide<br/>the finance lead's<br/>queue"]
+    F --> G["7 Report<br/>books, open items,<br/>quality, lineage"]
+    F -. "a decision posts<br/>its effect" .-> D
+```
+
+The data model (planned). The arrows are the lineage: any number in a report
+can be followed back to a line in a file.
+
+```mermaid
+erDiagram
+    IMPORT_RUN ||--o{ SOURCE_FILE : loads
+    SOURCE_FILE ||--o{ RAW_RECORD : "contains (file, line)"
+    RAW_RECORD ||--o| INVOICE_VERSION : "parsed into"
+    RAW_RECORD ||--o| BANK_TRANSACTION : "parsed into"
+    RAW_RECORD ||--o{ ISSUE : "flagged by"
+    PARTNER ||--o{ INVOICE : has
+    INVOICE ||--|{ INVOICE_VERSION : "has versions"
+    INVOICE_VERSION ||--o{ JOURNAL_ENTRY : "posted as"
+    BANK_TRANSACTION ||--o{ JOURNAL_ENTRY : "posted as"
+    JOURNAL_ENTRY ||--|{ JOURNAL_LINE : "debits and credits"
+    ACCOUNT ||--o{ JOURNAL_LINE : "booked on"
+    BANK_TRANSACTION ||--o{ PAYMENT_MATCH : pays
+    INVOICE ||--o{ PAYMENT_MATCH : "paid by"
+    DECISION ||--o{ JOURNAL_ENTRY : "causes"
+    DECISION ||--o{ PAYMENT_MATCH : "confirms"
+```
+
+## Decisions
+
+The full log, in order and with the alternative rejected each time, is
+[docs/decisions.md](docs/decisions.md). The ones that shape the system:
+
+| Decision | Reason in one line |
+| --- | --- |
+| TypeScript, Node.js, React, PostgreSQL | The stack the role names. |
+| NestJS and Sequelize, migrations written by hand | A known framework; the schema is reviewed SQL-level work, not generated. |
+| Rules decide, people decide, no model at runtime | "The model said so" is not an answer for a tax advisor. |
+| The source is stored raw and never changed | Evidence first; parsed values sit beside the raw row. |
+| Every source row ends in one named state | Loaded, duplicate, superseded or rejected with a reason; the counts add up. |
+| Journal entries are append-only | A correction is a reversal plus a new entry, so history survives. |
+| Money is integer cents | No float ever touches an amount. |
+| Idempotency by unique constraints | The export arrives again; loading it twice changes nothing. |
+| One origin, bound to localhost, no outbound request | The customer's data stays on the machine. |
+
+## Customer data
+
+The export contains names, e-mail addresses and bank account numbers. The
+brief says to treat it as real, so:
+
+- the six data files are **not in this repository**; `.gitignore` allows
+  only `export/README.md` and `export/README.html`;
+- tests use small hand-written fixtures, never export rows;
+- documents and logs cite ids and `file:line`, never names, e-mails or
+  IBANs;
+- the running system calls no model and no external service;
+- the coding agent read the export on the developer's machine while
+  profiling it. That is recorded as a decision with its limits in
+  [docs/decisions.md](docs/decisions.md) (D09).
+
+## How this was built
+
+With an AI coding agent (Claude Code), directed through two files that are
+part of the repository: [CLAUDE.md](CLAUDE.md), the rules the agent works
+under, and [plan.md](plan.md), the increments. One increment is one pull
+request, reviewed before it is merged. What the agent got wrong and how it
+was caught is written down as it happens in
+[docs/agent-log.md](docs/agent-log.md).
+
+## What is handed in
+
+| Asked for | Where |
+| --- | --- |
+| Customer document | `docs/customer.md` (increment D1) |
+| Design document | `docs/design.md` (D3, finished in Z1) |
+| Working system with tests | this repository |
+| Decision log | [docs/decisions.md](docs/decisions.md) |
+| Agent log | [docs/agent-log.md](docs/agent-log.md), [CLAUDE.md](CLAUDE.md), [plan.md](plan.md) |
+| Results | `docs/results.md`, generated by the system (B10) |
+
+## Left out
+
+Kept current in [plan.md](plan.md), "Left out". So far: real authentication
+and user management; any model at runtime.

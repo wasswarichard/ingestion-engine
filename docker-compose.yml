@@ -1,0 +1,44 @@
+# The one documented command:  docker compose up --build
+# Then open http://localhost:3000
+#
+# Both ports are bound to 127.0.0.1 only: nothing is reachable from another
+# machine. The credentials below are for this local database and nothing
+# else.
+name: ingestion-engine
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ingestion
+      POSTGRES_PASSWORD: ingestion
+      POSTGRES_DB: ingestion
+    ports:
+      # For the integration tests run from the host. An unusual port, so it
+      # does not collide with a PostgreSQL already running on the machine.
+      - '127.0.0.1:${DB_PORT:-54329}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ingestion -d ingestion']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://ingestion:ingestion@db:5432/ingestion
+      EXPORT_DIR: /app/export
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
+    volumes:
+      # The customer's export, read-only. It is not part of the image and
+      # not part of the repository.
+      - ./export:/app/export:ro
+
+volumes:
+  db-data:
