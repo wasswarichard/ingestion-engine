@@ -168,3 +168,26 @@ nothing else.
 
 The task as written by Agent F is in `requirements/`; the data is in
 `export/`, the name the brief itself uses. Neither is ever edited.
+
+## D16 — The finance lead gets a web interface (2026-11-29)
+
+The brief leaves the form open: a UI, a report or command-line output.
+
+- **Reason:** the user is a finance lead, not a developer, and two of their
+  four needs are interactive: deciding with the effect in view, and walking
+  from a number to its source. A report can state a decision; it cannot
+  show what changes when it is made.
+- **Rejected:** a command-line tool with a generated report and a decisions
+  file. Smallest to build, and the right shape for a developer, not for
+  this user. The command line remains underneath for starting a load and
+  for the checks.
+
+## D17 — The customer document is not edited after the build starts (2026-11-29)
+
+`docs/customer.md` was written before any pipeline code and stays as
+written. Where the build differs from it, the difference is recorded here
+and under "Left out" in `plan.md`.
+
+- **Reason:** the brief asks for it "written before you build". A version
+  quietly adjusted to match the result would hide exactly what the reader
+  wants to see: what was intended and what was cut.
