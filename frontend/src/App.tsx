@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchHealth } from './api/health.ts'
 
-// The first screen only proves that the browser reaches the API. Every
-// panel that follows renders the same three states explicitly: loading,
-// error with Retry, and data (CLAUDE.md section 2).
+// Every panel renders its three states explicitly: loading, error with
+// Retry, and data.
 function App() {
   const health = useQuery({
     queryKey: ['health'],

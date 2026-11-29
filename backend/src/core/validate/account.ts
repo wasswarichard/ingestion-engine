@@ -8,12 +8,10 @@ export interface AccountRecord {
   type: AccountType;
 }
 
-// An account number of the SKR04 chart: four digits.
 const ACCOUNT_NUMBER = /^\d{4}$/;
 const TYPES: string[] = ['asset', 'liability', 'revenue', 'expense'];
 
-// Checks one row of the chart of accounts. An account that cannot be read
-// is rejected: a booking must never land on an account nobody can name.
+// Rejected if unreadable: no booking may land on an account nobody can name.
 export function validateAccount(
   fields: Record<string, unknown>,
 ): Validated<AccountRecord> {

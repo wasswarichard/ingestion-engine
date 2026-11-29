@@ -1,9 +1,7 @@
 import { failed, ok, type Parsed } from './parsed.js';
 
-// A calendar date as text, "2026-03-17". Dates in the books have no time
-// and no time zone, so they are never turned into a JavaScript Date, which
-// has both and would shift a date across midnight on the wrong machine.
-// Written this way, dates also sort and compare correctly as plain text.
+// ISO text, never a JavaScript Date: a date in the books has no time zone,
+// and ISO text sorts and compares correctly as text.
 export type IsoDate = string & { readonly __brand: 'IsoDate' };
 
 const GERMAN_DATE = /^(\d{2})\.(\d{2})\.(\d{4})$/;
@@ -30,10 +28,8 @@ function build(year: string, month: string, day: string): Parsed<IsoDate> {
   return ok(`${year}-${month}-${day}` as IsoDate);
 }
 
-// Reads a date in either format the export uses: German "17.03.2026" or
-// ISO "2026-03-17". Both appear in the same column of the same file, so
-// the format is recognised per value. Which format a row used is not part
-// of what the row says: both spellings give the same IsoDate.
+// Both formats appear in the same column, so the format is recognised per
+// value; both spellings give the same IsoDate.
 export function parseDate(text: string): Parsed<IsoDate> {
   const trimmed = text.trim();
   if (trimmed === '') {

@@ -2,17 +2,11 @@ import type { Sequelize, Transaction } from 'sequelize';
 import { QueryTypes } from 'sequelize';
 import { APP_ROLE, TENANT_SETTING } from '../../migrations/001-foundation.js';
 
-// Runs one unit of work for one tenant, in one transaction.
-//
-// Inside it the connection gives up the owner's rights and becomes the
-// application role, and the tenant is set. Row-level security then limits
-// every statement to that tenant's rows, including statements that forget
-// to filter. Both settings are LOCAL: PostgreSQL discards them when the
-// transaction ends, so the pooled connection goes back clean and the next
-// request cannot inherit this tenant.
-//
-// Every read and write of tenant data goes through this function. The
-// work must pass the transaction to every query it makes.
+// One unit of work for one tenant, in one transaction. The connection gives
+// up the owner's rights and becomes the application role, so row-level
+// security applies. Both settings are LOCAL: they end with the transaction,
+// so a pooled connection cannot carry a tenant into the next request.
+// The work must pass the transaction to every query it makes.
 export async function withTenant<T>(
   sequelize: Sequelize,
   tenantId: string,
@@ -28,9 +22,8 @@ export async function withTenant<T>(
   });
 }
 
-// Returns the id of the tenant with this slug, creating it on first use.
-// It runs as the owner: creating a customer is not something the
-// application role may do.
+// Runs as the owner: creating a customer is not something the application
+// role may do.
 export async function ensureTenant(
   sequelize: Sequelize,
   slug: string,

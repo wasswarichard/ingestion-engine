@@ -10,7 +10,6 @@ import type { RunStatus } from './import-run.model.js';
 export type StageName =
   'land' | 'parse' | 'resolve' | 'post' | 'match' | 'decide' | 'report';
 
-// One stage of a run: its status, and what it did.
 @Table({ tableName: 'run_stage' })
 export class RunStage extends Model<
   InferAttributes<RunStage>,

@@ -4,8 +4,7 @@ export interface Health {
 }
 
 // Same origin on purpose: the browser only ever talks to the host that
-// served the page. In development Vite forwards /api to the backend
-// (vite.config.ts); in the Docker image the backend serves this app itself.
+// served the page.
 export async function fetchHealth(): Promise<Health> {
   const response = await fetch('/api/health')
   if (!response.ok) {

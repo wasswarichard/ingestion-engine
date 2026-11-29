@@ -6,9 +6,8 @@ import { withTenant } from '../db/tenant.js';
 
 export type StageCounts = Record<string, number>;
 
-// A stage failed for a reason the finance lead can act on. The message is
-// written for them: it names the file and what is wrong, and contains no
-// content of any row.
+// The message is written for the finance lead: it names the file and what
+// is wrong, and contains no content of any row.
 export class StageFailure extends Error {
   constructor(
     readonly code: string,
@@ -21,15 +20,10 @@ export class StageFailure extends Error {
 
 const logger = new Logger('Pipeline');
 
-// Runs one stage of a run and records how it went.
-//
-// The stage's row says pending, running, done or failed, with counts or
-// the reason. A stage that is already done is not run again: its recorded
-// counts are returned, which is what makes restarting a run safe.
-//
-// The status is written in transactions of its own, separate from the
-// stage's work, so that "failed" is recorded even when the work's own
-// transaction has been rolled back.
+// Records a stage as running, then done with counts or failed with the
+// reason. A stage already done is not run again. The status is written in
+// transactions of its own, so "failed" is recorded even when the work's
+// transaction was rolled back.
 export async function runStage(
   sequelize: Sequelize,
   tenantId: string,

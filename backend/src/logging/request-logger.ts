@@ -6,17 +6,13 @@ export function pathWithoutQuery(url: string): string {
   return queryStart === -1 ? url : url.slice(0, queryStart);
 }
 
-// Writes one line per HTTP request when the response has been sent:
-// method, path, status and duration.
-//
-// The path is logged without its query string, and neither headers nor
-// bodies are logged: those are the places where customer data travels.
+// One line per request once the response is sent. No query string, headers
+// or body: those are where customer data travels.
 export function requestLogger(logger: Logger) {
   return (request: Request, response: Response, next: NextFunction): void => {
     const startedAt = process.hrtime.bigint();
-    // Taken now, from the address as the client sent it. Express rewrites
-    // request.path while a request passes through mounted routers, so by
-    // the time the response is sent it can lack the /api prefix.
+    // Taken now, from the address as sent: Express rewrites request.path while
+    // a request passes through mounted routers.
     const path = pathWithoutQuery(request.originalUrl);
     response.on('finish', () => {
       const durationMs = Number(

@@ -6,8 +6,7 @@ import {
 } from '../core/validate/issue.js';
 import type { RawRecord } from '../db/models/index.js';
 
-// Checks one landed row with the rule for its kind of file. A row that
-// could not be split into fields at landing cannot be checked at all.
+// A row that could not be split into fields at landing cannot be checked.
 export function validateRow<T>(
   row: RawRecord,
   validate: (fields: Record<string, unknown>) => Validated<T>,
@@ -22,9 +21,8 @@ export function validateRow<T>(
   return validate(row.fields);
 }
 
-// Stores findings against a row and returns how many were new. A finding
-// that is already recorded for the row is not stored again: the unique key
-// (row, code) decides, so checking a row twice reports nothing twice.
+// Returns how many were new. The unique key (row, code) decides, so checking
+// a row twice reports nothing twice.
 export async function storeFindings(
   sequelize: Sequelize,
   tenantId: string,

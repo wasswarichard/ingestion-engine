@@ -1,17 +1,10 @@
-// Splits the bank statement into its transactions, keeping for each the
-// line it starts on and its original text.
-//
-// JSON.parse gives the values but forgets where they stood in the file, and
-// "where did this number come from" needs the line. So the text is walked
-// once to find where each transaction begins and ends; each piece is then
-// parsed on its own.
+// JSON.parse forgets where a value stood in the file, and traceability needs
+// the line. So the text is walked once to cut out each transaction.
 
 export interface BankRecord {
   // Line of the file on which the transaction's opening brace stands.
   lineNo: number;
-  // The transaction exactly as it stands in the file.
   raw: string;
-  // The transaction's fields, parsed from that text.
   fields: Record<string, unknown>;
 }
 
@@ -42,8 +35,7 @@ export function splitBankJson(text: string): BankSplitResult {
 
   const start = findTransactionsArray(text);
   const records = sliceObjects(text, start);
-  // The walk and JSON.parse must agree on how many transactions there are;
-  // if they ever do not, the file is refused rather than partly loaded.
+  // If the walk and the parser disagree, the file is refused, not part-loaded.
   if (records.length !== document.transactions.length) {
     return {
       ok: false,
@@ -70,10 +62,8 @@ function hasTransactionObjects(
   );
 }
 
-// The position just after the "[" that opens the top-level "transactions"
-// list. The text is known to be valid JSON with that key at the top level;
-// the key is looked for outside of strings and at depth 1 only, so the same
-// word inside a value or a nested object is not mistaken for it.
+// Looked for outside strings and at depth 1 only, so the same word in a
+// value or a nested object is not mistaken for the key.
 function findTransactionsArray(text: string): number {
   let depth = 0;
   let index = 0;
@@ -99,8 +89,7 @@ function findTransactionsArray(text: string): number {
   }
 }
 
-// The index of the quote that closes the string opening at `start`. A
-// backslash makes the next character part of the string, including a quote.
+// A backslash makes the next character part of the string, quote included.
 function endOfString(text: string, start: number): number {
   let index = start + 1;
   while (text[index] !== '"') {
@@ -109,8 +98,6 @@ function endOfString(text: string, start: number): number {
   return index;
 }
 
-// Cuts out every object of the list that starts at `start`, up to the "]"
-// that closes the list.
 function sliceObjects(text: string, start: number): BankRecord[] {
   const records: BankRecord[] = [];
   let lineNo = 1 + countLineBreaks(text, 0, start);
@@ -135,7 +122,6 @@ function sliceObjects(text: string, start: number): BankRecord[] {
       }
       depth += 1;
     } else if (char === '[') {
-      // A list inside a transaction.
       depth += 1;
     } else if (char === '}') {
       depth -= 1;

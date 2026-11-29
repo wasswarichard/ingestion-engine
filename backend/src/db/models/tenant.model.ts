@@ -6,8 +6,7 @@ import type {
 import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import { idColumn } from './columns.js';
 
-// One customer. Models declare columns and nothing else: no hooks, no
-// scopes, no logic. The table itself is defined by the migrations.
+// Models declare columns and nothing else: no hooks, no scopes, no logic.
 @Table({ tableName: 'tenant' })
 export class Tenant extends Model<
   InferAttributes<Tenant>,

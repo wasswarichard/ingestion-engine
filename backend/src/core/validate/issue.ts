@@ -1,16 +1,12 @@
-// A finding about one source row.
-//
-//   error    the row cannot be used and is rejected
-//   warning  the row is loaded, but something in it needs attention
-//   info     worth knowing, nothing to do
+// error: the row is rejected. warning: loaded, needs attention.
+// info: worth knowing.
 export type Severity = 'info' | 'warning' | 'error';
 
 export interface Finding {
-  // A stable code; the wording shown to the user belongs to the interface.
+  // A stable code; the wording belongs to the interface.
   code: string;
   severity: Severity;
-  // What is needed to explain the finding: which field, which other record.
-  // Never the offending value itself.
+  // Which field or other record. Never the offending value itself.
   detail: Record<string, string>;
 }
 
@@ -22,8 +18,6 @@ export function finding(
   return { code, severity, detail };
 }
 
-// The result of validating one row: the typed record with what was noticed
-// about it, or the reason the row cannot be used.
 export type Validated<T> =
   | { ok: true; value: T; findings: Finding[] }
   | { ok: false; reason: string; findings: Finding[] };
@@ -36,7 +30,6 @@ export function rejected(code: string, field: string): Validated<never> {
   };
 }
 
-// The value of a column as text: trimmed, and null when empty or absent.
 export function text(
   fields: Record<string, unknown>,
   column: string,

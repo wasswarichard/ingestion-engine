@@ -8,7 +8,6 @@ import { idColumn } from './columns.js';
 
 export type RunStatus = 'pending' | 'running' | 'failed' | 'done';
 
-// One load of one batch of files.
 @Table({ tableName: 'import_run' })
 export class ImportRun extends Model<
   InferAttributes<ImportRun>,

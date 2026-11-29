@@ -8,8 +8,8 @@ import { idColumn } from './columns.js';
 
 export type RawRecordOutcome = 'loaded' | 'duplicate' | 'rejected';
 
-// One row of a file exactly as it arrived. The database refuses any change
-// to it, and lets its outcome be written once (migration 001).
+// The database refuses any change to the row, and lets its outcome be
+// written once (migration 001).
 @Table({ tableName: 'raw_record' })
 export class RawRecord extends Model<
   InferAttributes<RawRecord>,
@@ -33,8 +33,7 @@ export class RawRecord extends Model<
   @Column({ type: DataType.CHAR(64), allowNull: false })
   declare rowHash: string;
 
-  // The row's values by column name (a bank transaction: its JSON object),
-  // split once at landing. Null when the row could not be split.
+  // Split once at landing; null when the row could not be split.
   @Column({ type: DataType.JSONB })
   declare fields: CreationOptional<Record<string, unknown> | null>;
 

@@ -7,7 +7,6 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { AccountType } from '../../core/validate/account.js';
 import { idColumn } from './columns.js';
 
-// One account of the customer's chart.
 @Table({ tableName: 'account' })
 export class Account extends Model<
   InferAttributes<Account>,

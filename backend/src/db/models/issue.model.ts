@@ -7,7 +7,6 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { Severity } from '../../core/validate/issue.js';
 import { idColumn } from './columns.js';
 
-// A finding about one source row.
 @Table({ tableName: 'issue' })
 export class Issue extends Model<
   InferAttributes<Issue>,

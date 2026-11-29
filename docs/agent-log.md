@@ -350,3 +350,21 @@ are corrected.
   booked and 160 held (136 without an expense account, 24 with the cent);
   total debits equal total credits; the second export produced 5 reversals
   and 85 bookings; a second run of either booked nothing.
+
+### 16. Trimming comments, with proof that nothing else changed (2026-11-29)
+
+I asked for fewer comments. The agent first listed every comment block in
+every file with a small script, then decided block by block: delete what
+restates the code, shorten what explains why. Source and migration
+comments went from about 770 lines to about 330; test comments were left,
+since they mostly say where an expected value comes from.
+
+Because the change touched 55 files, including four merged migrations, it
+had to be provably comment-only. Two checks: a filter over the diff that
+drops comment and blank lines leaves nothing, and the gates give the same
+test counts and the same 1,127 covered statements as before.
+
+While rereading its own comments the agent found two in a merged migration
+that had become false (a hash described as "after normalisation", an
+encoding named "latin1") and corrected them: a small example of why a
+comment that restates the code is a liability.

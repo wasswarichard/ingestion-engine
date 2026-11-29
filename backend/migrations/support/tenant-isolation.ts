@@ -1,14 +1,11 @@
 import type { MigrationContext } from '../types.js';
 import { APP_ROLE, TENANT_SETTING } from '../001-foundation.js';
 
-// The tenant of the current transaction, as SQL; NULL when none is set
-// (see migration 001 for why NULLIF is needed).
+// NULL when none is set (see migration 001 for the NULLIF).
 const CURRENT_TENANT = `NULLIF(current_setting('${TENANT_SETTING}', true), '')::uuid`;
 
-// Gives a new table the same isolation as the tables of migration 001:
-// the application role may read, insert and update but not delete, and
-// row-level security limits every statement to the current tenant's rows.
-// Every table with a tenant_id column is passed through this.
+// Row-level security on; the application role may read, insert and update
+// but not delete.
 export async function isolateByTenant(
   { queryInterface, transaction }: MigrationContext,
   table: string,

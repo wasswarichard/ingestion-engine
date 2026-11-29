@@ -1,38 +1,23 @@
 import { DataTypes, literal } from 'sequelize';
 import type { Migration, MigrationContext } from './types.js';
 
-// 001: the tables that hold evidence of what arrived and of how a load ran,
-// and the tenant isolation every later table follows.
-//
-//   tenant       one customer
-//   import_run   one load of one batch of files
-//   run_stage    each stage of a run, with its status and counts
-//   source_file  a file that was received, known by its SHA-256
-//   raw_record   one row of a file exactly as it arrived, and its outcome
-//
-// Sequelize's createTable is used for what it can express. What it cannot
-// (checks, the partial unique index, the write-once trigger, row-level
-// security) is SQL.
+// The evidence tables (tenant, import_run, run_stage, source_file,
+// raw_record) and the tenant isolation every later table follows.
 
-// The role the application takes on for every unit of work. It is not the
-// owner of the tables and it is not a superuser, so row-level security
-// applies to it. It may read, insert and update; it may not delete.
+// Not the owner and not a superuser, so row-level security applies to it.
+// It may read, insert and update; it may not delete.
 export const APP_ROLE = 'ingestion_app';
 
-// The setting that names the tenant of the current transaction.
 export const TENANT_SETTING = 'app.tenant_id';
 
 const TENANT_TABLES = ['import_run', 'run_stage', 'source_file', 'raw_record'];
 
-// The tenant of the current transaction, as SQL. When none is set the
-// setting is NULL on a fresh connection and '' on a connection that had one
-// in an earlier transaction; NULLIF turns both into NULL, so the comparison
-// in a policy is never true and no row is visible or writable.
+// NULL when no tenant is set. The setting is '' (not NULL) on a connection
+// that had one in an earlier transaction, hence NULLIF.
 const CURRENT_TENANT = `NULLIF(current_setting('${TENANT_SETTING}', true), '')::uuid`;
 
-// Defaults are written as SQL on purpose. Sequelize's own DataTypes.UUIDV4
-// and DataTypes.NOW are filled in by the model in JavaScript and create no
-// default in the database, so a row inserted with SQL would have neither.
+// SQL defaults on purpose: DataTypes.UUIDV4 and DataTypes.NOW are filled in
+// by the model and create no default in the database.
 const id = {
   type: DataTypes.UUID,
   primaryKey: true,
@@ -76,7 +61,6 @@ async function up({ queryInterface, transaction }: MigrationContext) {
       status: { type: DataTypes.TEXT, allowNull: false },
       started_at: { type: DataTypes.DATE, allowNull: true },
       finished_at: { type: DataTypes.DATE, allowNull: true },
-      // Why the run failed, in the finance lead's language. Null otherwise.
       error: { type: DataTypes.TEXT, allowNull: true },
       created_at: createdAt,
     },
@@ -114,7 +98,6 @@ async function up({ queryInterface, transaction }: MigrationContext) {
       status: { type: DataTypes.TEXT, allowNull: false },
       started_at: { type: DataTypes.DATE, allowNull: true },
       finished_at: { type: DataTypes.DATE, allowNull: true },
-      // What the stage did, for the overview: rows read, loaded, rejected...
       counts: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
       error: { type: DataTypes.TEXT, allowNull: true },
     },
@@ -144,7 +127,7 @@ async function up({ queryInterface, transaction }: MigrationContext) {
       kind: { type: DataTypes.TEXT, allowNull: false },
       sha256: { type: DataTypes.CHAR(64), allowNull: false },
       size_bytes: { type: DataTypes.BIGINT, allowNull: false },
-      // Detected when the file was read: 'utf-8' or 'latin1'.
+      // 'utf-8' or 'windows-1252'.
       encoding: { type: DataTypes.TEXT, allowNull: false },
       row_count: { type: DataTypes.INTEGER, allowNull: false },
       landed_at: createdAt,
@@ -176,12 +159,9 @@ async function up({ queryInterface, transaction }: MigrationContext) {
       // Line in the file, the header being line 1. For the bank file: the
       // line on which the transaction starts.
       line_no: { type: DataTypes.INTEGER, allowNull: false },
-      // The row exactly as it arrived, decoded to text.
       raw: { type: DataTypes.TEXT, allowNull: false },
-      // SHA-256 of the row after normalisation (design.md section 4), so
-      // two rows that differ only in date format have the same hash.
+      // SHA-256 of the row's text as it arrived.
       row_hash: { type: DataTypes.CHAR(64), allowNull: false },
-      // Null until the row has been processed, then written once.
       outcome: { type: DataTypes.TEXT, allowNull: true },
       outcome_reason: { type: DataTypes.TEXT, allowNull: true },
       duplicate_of_id: {
@@ -209,8 +189,7 @@ async function up({ queryInterface, transaction }: MigrationContext) {
              OR outcome_reason IS NOT NULL)
   `);
 
-  // The row as it arrived is evidence: it can never be changed, and its
-  // outcome can be set once and not changed afterwards.
+  // Evidence: never changed; the outcome is written once.
   await sql(`
     CREATE FUNCTION raw_record_write_once() RETURNS trigger
     LANGUAGE plpgsql AS $$
@@ -236,8 +215,7 @@ async function up({ queryInterface, transaction }: MigrationContext) {
       FOR EACH ROW EXECUTE FUNCTION raw_record_write_once()
   `);
 
-  // Tenant isolation. The role is shared by every database of the server,
-  // so it may already exist (another database, a parallel test).
+  // The role is shared by all databases of the server, so it may exist.
   await sql(`
     DO $$
     BEGIN
@@ -257,7 +235,6 @@ async function up({ queryInterface, transaction }: MigrationContext) {
     // No DELETE: the application cannot remove evidence.
     await sql(`GRANT SELECT, INSERT, UPDATE ON ${table} TO ${APP_ROLE}`);
     await sql(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`);
-    // USING limits what is visible; WITH CHECK limits what can be written.
     await sql(`
       CREATE POLICY tenant_isolation ON ${table}
         USING (tenant_id = ${CURRENT_TENANT})
