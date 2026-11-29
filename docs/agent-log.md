@@ -609,3 +609,34 @@ will not be later.
   accounted for, and the six decision kinds raise the same 47 questions.
 - **Not done:** `runStage` loses the stage's own error if recording the
   failure fails as well. Not reproduced, so not changed.
+
+### 25. Performance, and a list of settings (P1, 2026-11-29)
+
+- **Measured before anything was changed.** A script loads the real
+  export into a database of its own, times each stage and counts the
+  statements by their shape (the SQL without any value). The answer was
+  not what the plan assumed ("the stages are slow"): 18,867 statements,
+  none of them slow.
+- **The first EXPLAIN pointed the wrong way, and the agent did not stop
+  there.** Run as the owner, the one statement that had taken 900 ms took
+  3 ms. The application does not run as the owner. Run again as the
+  application role with the tenant set, it took 754 ms, and the plan
+  showed why (D80). An EXPLAIN that does not reproduce how the
+  application runs a statement explains nothing.
+- **One thing is not explained.** After the writes were batched, that
+  statement was fast even without fresh statistics. The agent does not
+  know why and did not make up a reason; the statistics refresh is kept
+  because the slow plan was seen and measured, not because the last
+  measurement needed it.
+- **Behaviour first, then speed.** After the rewrite of four stages all
+  322 database tests passed before any timing was taken. Three scripted
+  edits failed loudly on the way (an anchor text that the documentation
+  pass had since turned into a doc block; a type; a leftover argument)
+  and were fixed one at a time.
+- **The settings file was asked for in the same message.** It went into
+  this pull request as a commit of its own, with a test that fails when
+  the file and the code disagree.
+- **Not measured:** an export ten or a hundred times this size. The
+  statement count no longer grows with the rows, which a test shows; the
+  memory a stage needs still does, since a whole file is decided before
+  it is written.

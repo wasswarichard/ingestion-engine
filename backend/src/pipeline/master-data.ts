@@ -31,6 +31,7 @@ import {
 import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
+import { insertAll, setOutcomes, type Outcome } from './writes.js';
 
 /**
  * How one kind of file is loaded: how a row is checked, what makes two rows
@@ -51,12 +52,12 @@ export interface Loader<T> {
   keyOf(value: T): string;
   /** The records already stored, by key. */
   existing(transaction: Transaction): Promise<Map<string, Known>>;
-  insert(
-    value: T,
+  /** Stores the new records, each with the source row it came from. */
+  insertAll(
+    rows: { record: T; rawRecordId: string }[],
     tenantId: string,
-    rawRecordId: string,
     transaction: Transaction,
-  ): Promise<unknown>;
+  ): Promise<void>;
 }
 
 /**
@@ -115,8 +116,16 @@ const accountLoader: Loader<AccountRecord> = {
       ]),
     );
   },
-  insert: (account, tenantId, rawRecordId, transaction) =>
-    Account.create({ ...account, tenantId, rawRecordId }, { transaction }),
+  insertAll: (rows, tenantId, transaction) =>
+    insertAll(
+      Account,
+      rows.map(({ record, rawRecordId }) => ({
+        ...record,
+        tenantId,
+        rawRecordId,
+      })),
+      transaction,
+    ),
 };
 
 const fxRateLoader: Loader<FxRateRecord> = {
@@ -139,16 +148,17 @@ const fxRateLoader: Loader<FxRateRecord> = {
       ]),
     );
   },
-  insert: (rate, tenantId, rawRecordId, transaction) =>
-    FxRate.create(
-      {
+  insertAll: (rows, tenantId, transaction) =>
+    insertAll(
+      FxRate,
+      rows.map(({ record, rawRecordId }) => ({
         tenantId,
         rawRecordId,
-        rateDate: rate.rateDate,
-        currency: rate.currency,
-        rateE4: rate.rate,
-      },
-      { transaction },
+        rateDate: record.rateDate,
+        currency: record.currency,
+        rateE4: record.rate,
+      })),
+      transaction,
     ),
 };
 
@@ -179,8 +189,16 @@ const partnerLoader: Loader<PartnerRecord> = {
       ]),
     );
   },
-  insert: (partner, tenantId, rawRecordId, transaction) =>
-    Partner.create({ ...partner, tenantId, rawRecordId }, { transaction }),
+  insertAll: (rows, tenantId, transaction) =>
+    insertAll(
+      Partner,
+      rows.map(({ record, rawRecordId }) => ({
+        ...record,
+        tenantId,
+        rawRecordId,
+      })),
+      transaction,
+    ),
 };
 
 /**
@@ -218,53 +236,62 @@ export async function loadKind<T extends object>(
       order: [['lineNo', 'ASC']],
       transaction,
     });
+    const fresh: { record: T; rawRecordId: string }[] = [];
+    const outcomes: Outcome[] = [];
+    const found: { rawRecordId: string; findings: Finding[] }[] = [];
     for (const row of rows) {
       counts.rows += 1;
       const result = validateRow(row, loader.validate);
       let findings = result.findings;
 
       if (!result.ok) {
-        await row.update(
-          { outcome: 'rejected', outcomeReason: result.reason },
-          { transaction },
-        );
+        outcomes.push({
+          rawRecordId: row.id,
+          outcome: 'rejected',
+          reason: result.reason,
+        });
         counts.rejected += 1;
       } else {
         const key = loader.keyOf(result.value);
         const content = contentOf(result.value);
         const before = known.get(key);
         if (before === undefined) {
-          await loader.insert(result.value, tenantId, row.id, transaction);
+          fresh.push({ record: result.value, rawRecordId: row.id });
           known.set(key, { rawRecordId: row.id, content });
-          await row.update({ outcome: 'loaded' }, { transaction });
+          outcomes.push({ rawRecordId: row.id, outcome: 'loaded' });
           counts.loaded += 1;
         } else if (before.content === content) {
           // Nothing new, and nothing to report twice.
           findings = [];
-          await row.update(
-            { outcome: 'duplicate', duplicateOfId: before.rawRecordId },
-            { transaction },
-          );
+          outcomes.push({
+            rawRecordId: row.id,
+            outcome: 'duplicate',
+            duplicateOfId: before.rawRecordId,
+          });
           counts.duplicates += 1;
         } else {
           // Which of the two is right is not something the import can know: the
           // first stays and this row is refused, visibly.
           findings = [finding('error', 'conflicts_with_loaded_record')];
-          await row.update(
-            {
-              outcome: 'rejected',
-              outcomeReason: 'conflicts_with_loaded_record',
-            },
-            { transaction },
-          );
+          outcomes.push({
+            rawRecordId: row.id,
+            outcome: 'rejected',
+            reason: 'conflicts_with_loaded_record',
+          });
           counts.rejected += 1;
         }
       }
+      found.push({ rawRecordId: row.id, findings });
+    }
+    // Decided row by row above; written here with a few statements.
+    await loader.insertAll(fresh, tenantId, transaction);
+    await setOutcomes(sequelize, outcomes, transaction);
+    for (const item of found) {
       counts.issues += await storeFindings(
         sequelize,
         tenantId,
-        row.id,
-        findings,
+        item.rawRecordId,
+        item.findings,
         transaction,
       );
     }

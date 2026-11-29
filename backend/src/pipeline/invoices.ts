@@ -3,6 +3,7 @@
  * invoice, a duplicate, or is rejected. A version is identified by its
  * content, so the same row sent again in a later export is a duplicate.
  */
+import { randomUUID } from 'node:crypto';
 import type { Sequelize, Transaction } from 'sequelize';
 import { finding, type Finding } from '../core/validate/issue.js';
 import {
@@ -21,6 +22,7 @@ import {
 import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
+import { insertAll, setOutcomes, type NewRow, type Outcome } from './writes.js';
 
 /** An invoice that is already loaded, with its versions. */
 interface KnownInvoice {
@@ -110,23 +112,16 @@ export async function loadInvoices(
     );
     const known = await loadKnownInvoices(transaction);
 
-    const reject = async (
-      row: RawRecord,
-      reason: string,
-      findings: Finding[],
-    ) => {
-      await row.update(
-        { outcome: 'rejected', outcomeReason: reason },
-        { transaction },
-      );
+    // Decided row by row below; written per file with a few statements.
+    let invoices: NewRow<Invoice>[] = [];
+    let versions: NewRow<InvoiceVersion>[] = [];
+    let outcomes: Outcome[] = [];
+    let found: { rawRecordId: string; findings: Finding[] }[] = [];
+
+    const reject = (row: RawRecord, reason: string, findings: Finding[]) => {
+      outcomes.push({ rawRecordId: row.id, outcome: 'rejected', reason });
       counts.rejected += 1;
-      counts.issues += await storeFindings(
-        sequelize,
-        tenantId,
-        row.id,
-        findings,
-        transaction,
-      );
+      found.push({ rawRecordId: row.id, findings });
     };
 
     const files = await SourceFile.findAll({
@@ -148,11 +143,11 @@ export async function loadInvoices(
         counts.rows += 1;
         const result = validateRow(row, validateInvoice);
         if (!result.ok) {
-          await reject(row, result.reason, result.findings);
+          reject(row, result.reason, result.findings);
           continue;
         }
         if (!partners.has(result.value.partnerNo)) {
-          await reject(row, 'partner_unknown', [
+          reject(row, 'partner_unknown', [
             finding('error', 'partner_unknown', { field: 'Partnernr' }),
           ]);
           continue;
@@ -187,15 +182,16 @@ export async function loadInvoices(
 
           if (placement.kind === 'duplicate') {
             // Nothing new, and nothing to report twice.
-            await row.update(
-              { outcome: 'duplicate', duplicateOfId: placement.of },
-              { transaction },
-            );
+            outcomes.push({
+              rawRecordId: row.id,
+              outcome: 'duplicate',
+              duplicateOfId: placement.of,
+            });
             counts.duplicates += 1;
             continue;
           }
           if (placement.kind === 'conflict') {
-            await reject(row, 'conflicts_with_current_version', [
+            reject(row, 'conflicts_with_current_version', [
               finding('error', 'conflicts_with_current_version'),
             ]);
             continue;
@@ -204,17 +200,18 @@ export async function loadInvoices(
           const partnerId = (partners.get(record.partnerNo) as Partner).id;
           let invoice = known.get(invoiceNo);
           if (invoice === undefined) {
-            const created = await Invoice.create(
-              {
-                tenantId,
-                invoiceNo,
-                direction: record.direction,
-                partnerId,
-              },
-              { transaction },
-            );
+            // The id is made here, so that the versions can name their
+            // invoice before either is written.
+            const id = randomUUID();
+            invoices.push({
+              id,
+              tenantId,
+              invoiceNo,
+              direction: record.direction,
+              partnerId,
+            });
             invoice = {
-              id: created.id,
+              id,
               partnerId,
               versions: [],
               versionIdByRow: new Map(),
@@ -223,7 +220,7 @@ export async function loadInvoices(
             counts.invoices += 1;
           } else if (invoice.partnerId !== partnerId) {
             // The invoice's partner is part of its identity.
-            await reject(row, 'partner_differs_from_invoice', [
+            reject(row, 'partner_differs_from_invoice', [
               finding('error', 'partner_differs_from_invoice', {
                 field: 'Partnernr',
               }),
@@ -231,52 +228,60 @@ export async function loadInvoices(
             continue;
           }
 
-          const version = await InvoiceVersion.create(
-            {
-              tenantId,
-              invoiceId: invoice.id,
-              versionNo: invoice.versions.length + 1,
-              rawRecordId: row.id,
-              contentHash: hash,
-              invoiceDate: record.invoiceDate,
-              dueDate: record.dueDate,
-              currency: record.currency,
-              netCents: String(record.net),
-              vatCents: String(record.vat),
-              grossCents: String(record.gross),
-              vatRate: record.vatRate,
-              kind: record.kind,
-              description: record.description,
-              sourceStatus: record.sourceStatus,
-              supersedesId:
-                placement.supersedes === null
-                  ? null
-                  : (invoice.versionIdByRow.get(
-                      placement.supersedes,
-                    ) as string),
-            },
-            { transaction },
-          );
+          const versionId = randomUUID();
+          versions.push({
+            id: versionId,
+            tenantId,
+            invoiceId: invoice.id,
+            versionNo: invoice.versions.length + 1,
+            rawRecordId: row.id,
+            contentHash: hash,
+            invoiceDate: record.invoiceDate,
+            dueDate: record.dueDate,
+            currency: record.currency,
+            netCents: String(record.net),
+            vatCents: String(record.vat),
+            grossCents: String(record.gross),
+            vatRate: record.vatRate,
+            kind: record.kind,
+            description: record.description,
+            sourceStatus: record.sourceStatus,
+            supersedesId:
+              placement.supersedes === null
+                ? null
+                : (invoice.versionIdByRow.get(placement.supersedes) as string),
+          });
           invoice.versions.push({
             ref: row.id,
             contentHash: hash,
             sourceStatus: record.sourceStatus,
           });
-          invoice.versionIdByRow.set(row.id, version.id);
-          await row.update({ outcome: 'loaded' }, { transaction });
+          invoice.versionIdByRow.set(row.id, versionId);
+          outcomes.push({ rawRecordId: row.id, outcome: 'loaded' });
           counts.loaded += 1;
           if (placement.supersedes !== null) {
             counts.corrections += 1;
           }
-          counts.issues += await storeFindings(
-            sequelize,
-            tenantId,
-            row.id,
-            findings,
-            transaction,
-          );
+          found.push({ rawRecordId: row.id, findings });
         }
       }
+
+      await insertAll(Invoice, invoices, transaction);
+      await insertAll(InvoiceVersion, versions, transaction);
+      await setOutcomes(sequelize, outcomes, transaction);
+      for (const item of found) {
+        counts.issues += await storeFindings(
+          sequelize,
+          tenantId,
+          item.rawRecordId,
+          item.findings,
+          transaction,
+        );
+      }
+      invoices = [];
+      versions = [];
+      outcomes = [];
+      found = [];
     }
     return counts;
   });

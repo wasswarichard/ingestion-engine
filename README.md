@@ -60,6 +60,10 @@ docker compose up --build
 Then open <http://localhost:3000>. If port 3000 is taken:
 `APP_PORT=3100 docker compose up --build`.
 
+No `.env` file is needed. Every setting, with its default and what it
+does, is listed in [.env.example](.env.example); copy it to `.env` to
+change one.
+
 This starts four containers: the application, a worker that runs the
 loads, PostgreSQL and Redis. Until the interface has its button, a load is
 started from a second terminal, the first export before the later one:
