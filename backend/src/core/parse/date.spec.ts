@@ -37,6 +37,8 @@ describe('parseDate', () => {
     ['20260317', 'not_a_date'],
     ['2026-03-17T00:00:00Z', 'not_a_date'],
     ['17.03.2026 10:00', 'not_a_date'],
+    ['x17.03.2026', 'not_a_date'],
+    ['x2026-03-17', 'not_a_date'],
     ['yesterday', 'not_a_date'],
     ['n/a', 'not_a_date'],
     ['00.03.2026', 'impossible_date'],

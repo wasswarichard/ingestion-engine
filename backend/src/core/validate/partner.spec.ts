@@ -89,6 +89,7 @@ describe('validatePartner', () => {
     [{ ...GOOD, partner_no: 'K000001' }, 'partner_no_invalid', 'partner_no'],
     [{ ...GOOD, partner_no: 'X00001' }, 'partner_no_invalid', 'partner_no'],
     [{ ...GOOD, partner_no: 'k00001' }, 'partner_no_invalid', 'partner_no'],
+    [{ ...GOOD, partner_no: 'XK00001' }, 'partner_no_invalid', 'partner_no'],
     [{ ...GOOD, partner_no: 'K0000A' }, 'partner_no_invalid', 'partner_no'],
     [{ ...GOOD, name: '' }, 'name_missing', 'name'],
     [{ ...GOOD, name: '   ' }, 'name_missing', 'name'],
@@ -117,9 +118,12 @@ describe('validatePartner', () => {
     [{ country: 'Germany' }, ['warning:country_invalid']],
     [{ country: 'de' }, ['warning:country_invalid']],
     [{ country: 'D' }, ['warning:country_invalid']],
+    [{ country: 'DEU' }, ['warning:country_invalid']],
+    [{ country: 'xDE' }, ['warning:country_invalid']],
     [{ vat_id: '' }, ['warning:vat_id_missing']],
     [{ vat_id: 'n/a' }, ['warning:vat_id_missing']],
     [{ vat_id: 'N/A' }, ['warning:vat_id_missing']],
+    [{ vat_id: 'na' }, ['warning:vat_id_missing']],
     [{ vat_id: '-' }, ['warning:vat_id_missing']],
     [{ vat_id: 'none' }, ['warning:vat_id_missing']],
     [{ vat_id: 'DE12345' }, ['warning:vat_id_invalid']],
@@ -127,12 +131,16 @@ describe('validatePartner', () => {
     [{ vat_id: 'DE1234567890123' }, ['warning:vat_id_invalid']],
     [{ vat_id: '123456789' }, ['warning:vat_id_invalid']],
     [{ vat_id: 'DE 123456789' }, ['warning:vat_id_invalid']],
+    [{ vat_id: '-DE123456789' }, ['warning:vat_id_invalid']],
     [{ vat_id: 'ATU12345678' }, ['warning:vat_id_country_mismatch']],
     [{ iban: '' }, ['warning:iban_missing']],
     [{ iban: 'DE89' }, ['warning:iban_invalid']],
     [{ iban: 'de89370400440532013000' }, ['warning:iban_invalid']],
     [{ iban: 'DE89 3704 0044 0532 0130 00' }, ['warning:iban_invalid']],
     [{ iban: '89DE370400440532013000' }, ['warning:iban_invalid']],
+    [{ iban: 'DE89370400440532013000-' }, ['warning:iban_invalid']],
+    // A letter where the second check digit belongs.
+    [{ iban: 'DE8X370400440532013000' }, ['warning:iban_invalid']],
     [{ iban: 'DE00000000000000000001' }, ['info:iban_checksum_failed']],
     [{ created: '31.02.2024' }, ['warning:created_date_invalid']],
     [{ created: 'last year' }, ['warning:created_date_invalid']],
@@ -158,6 +166,19 @@ describe('validatePartner', () => {
       { field: 'iban' },
       { field: 'created' },
     ]);
+  });
+
+  it.each([
+    [{ type: 'supplier' }, 'type'],
+    [{ country: 'Germany' }, 'country'],
+    [{ vat_id: 'DE12345' }, 'vat_id'],
+    [{ vat_id: 'ATU12345678' }, 'vat_id'],
+    [{ iban: 'DE89' }, 'iban'],
+    [{ iban: 'DE00000000000000000001' }, 'iban'],
+  ])('names the field of what it reports for %j: %s', (change, field) => {
+    const result = validatePartner({ ...GOOD, ...change });
+
+    expect(result.findings.map((item) => item.detail)).toEqual([{ field }]);
   });
 
   it('keeps a value that looks wrong exactly as exported', () => {

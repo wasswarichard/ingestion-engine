@@ -819,3 +819,34 @@ will not be later.
 - **The README's status line was stale** (it still said the pipeline was
   not built). The agent found it while rewriting "Run it" and corrected
   it.
+
+### 32. Mutation testing (Q1, 2026-11-29)
+
+- **The first run was already over the gate, and the agent did not stop
+  there.** 92.05 percent against a gate of 90. The plan says survivors
+  are killed or named, so it listed all 161 by file and kind before
+  doing anything.
+- **Three agents in parallel, one per group of files, with narrow
+  rights.** Each could edit only the test files of its group. Source,
+  settings, thresholds and existing tests were off limits, as were
+  comments that tell Stryker to look away. Each had to report what it
+  believed could not be killed instead of changing the code.
+- **I did not take their numbers.** The agent ran Stryker again over
+  everything itself (97.73 percent, 46 survivors, the sum of the three
+  reports) and looked at every line the three had removed: seven, all of
+  them a test rewritten with more rows or a stricter comparison.
+- **One report was not a gap in the tests.** Two rates for the same
+  currency and day would be ordered by chance. The agent checked where
+  the rates come from: the table has a unique rule on currency and day
+  and nothing else feeds the lookup. It is named in D97 with that reason,
+  not hidden among the others.
+- **Two survivors can only be killed by using Stryker's placeholder as
+  test data.** The agent that found them said so and left them; they are
+  named as what they are.
+- **What it did not do:** remove the checks that turned out to have no
+  effect. That would have raised the score by changing finished rules.
+  They are listed, and whether to take them out is my decision.
+- **Something seen in passing:** while Stryker runs, a full test run
+  started at the same moment can pick up Stryker's working copy and
+  report failures that are not there. One of the agents saw it once. Run
+  one after the other.

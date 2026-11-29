@@ -353,7 +353,7 @@ Finish:
 - [x] O1 One command: Compose builds, migrates, loads `export/`, serves the
       UI; README with that command and the test commands; refuses to start
       with a clear message when `export/` is missing.
-- [ ] Q1 Stryker on `src/core/`; survivors killed or named; coverage
+- [x] Q1 Stryker on `src/core/`; survivors killed or named; coverage
       report.
 - [ ] Q2 One end-to-end smoke test in a browser (first to be cut).
 - [ ] Z1 Documents: design final (including what changes as customer and

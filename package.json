@@ -15,6 +15,7 @@
     "coverage": "npm run test:cov --prefix backend && npm run test:cov --prefix frontend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend",
     "verify": "npm run verify --prefix backend",
-    "results": "npm run results --prefix backend"
+    "results": "npm run results --prefix backend",
+    "mutation": "npm run mutation --prefix backend"
   }
 }

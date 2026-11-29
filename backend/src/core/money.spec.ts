@@ -29,6 +29,10 @@ describe('cents', () => {
   ])('refuses %s, which is not an exact whole number', (value) => {
     expect(() => cents(value)).toThrow(RangeError);
   });
+
+  it('says which value was refused', () => {
+    expect(() => cents(0.5)).toThrow('not a whole number of cents: 0.5');
+  });
 });
 
 describe('parseGermanAmount', () => {

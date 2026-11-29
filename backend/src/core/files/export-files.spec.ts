@@ -135,6 +135,46 @@ describe('missingColumns', () => {
     expect(missingColumns('bank_transactions', [])).toEqual([]);
   });
 
+  it.each([
+    [
+      'partners',
+      [
+        'partner_no',
+        'name',
+        'type',
+        'country',
+        'vat_id',
+        'iban',
+        'email',
+        'contact_person',
+        'city',
+        'created',
+      ],
+    ],
+    [
+      'invoices',
+      [
+        'Rechnungsnr',
+        'Partnernr',
+        'Datum',
+        'Faellig',
+        'Waehrung',
+        'Netto',
+        'USt-Satz',
+        'USt',
+        'Brutto',
+        'Art',
+        'Beschreibung',
+        'Status',
+      ],
+    ],
+    ['fx_rates', ['date', 'currency', 'rate']],
+    ['chart_of_accounts', ['account', 'name', 'type']],
+    ['bank_transactions', []],
+  ] as const)('names every column a %s file must have', (kind, columns) => {
+    expect(missingColumns(kind, [])).toEqual(columns);
+  });
+
   it('knows the columns of every kind of file', () => {
     expect(REQUIRED_COLUMNS.partners).toHaveLength(10);
     expect(REQUIRED_COLUMNS.invoices).toHaveLength(12);

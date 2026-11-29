@@ -36,6 +36,7 @@ with each one.
 | API: loads, books, open items, quality, lineage, decisions; two roles, validated input, typed errors, readiness | done |
 | Interface, overview: loads with their stages, start and retry, what loaded, what waits (Mantine) | done |
 | Interface, books: trial balance, an account's lines, open items by age, an invoice's path to file and line; paged lists | done |
+| Mutation testing of the pure rules (`backend/src/core/`): 97.73 percent, every survivor named in D97 | done |
 | Interface, questions: the queue, one question with its evidence and proposal, a preview of what an answer does, the answer, and changing it | done |
 
 ## Who it is for
@@ -124,6 +125,7 @@ npm run coverage     # the same, failing under 90 percent (it stands at 100)
 npm run build        # production builds
 npm run verify       # load export/ into a scratch database and check the books
 npm run results      # write docs/results.md from the same scratch load
+npm run mutation     # Stryker on the pure rules (backend/src/core), about a minute; fails under 90 percent
 ```
 
 To work on both applications with reload:

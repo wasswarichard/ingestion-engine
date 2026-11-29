@@ -133,6 +133,7 @@ describe('planPayment', () => {
 
     it.each([
       ['money received', { amount: cents(1074) }],
+      ['an amount of zero', { amount: cents(0) }],
       ['a counterparty account', { counterpartyIban: 'DE00' }],
       ['another text', { reference: 'Kontoführung Q3' }],
       ['no text', { reference: null }],
@@ -184,6 +185,7 @@ describe('planPayment', () => {
     it.each([
       ['money received for an invoice we received', 11900, 'ER-L00101-00001'],
       ['money paid for an invoice we sent', -119000, 'RE-2026-00001'],
+      ['an amount of zero for an invoice we sent', 0, 'RE-2026-00001'],
     ])('%s', (_label, amount, reference) => {
       expect(plan(payment(amount, reference))).toEqual({
         kind: 'hold',
@@ -332,6 +334,28 @@ describe('planPayment', () => {
       },
     );
 
+    it.each([
+      ['in another currency', { currency: 'USD' }, 'currency_differs'],
+      ['with nothing open', { open: cents(0) }, 'nothing_open_on_invoice'],
+    ])(
+      'puts a payment that names an invoice %s on the account it was assigned to',
+      (_label, change, reason) => {
+        const invoices = { 'RE-2026-00001': outgoing(119000, change) };
+        const candidate = payment(119000, 'RE-2026-00001');
+
+        expect(plan(candidate, invoices)).toMatchObject({
+          kind: 'hold',
+          reason,
+        });
+        expect(
+          plan(candidate, invoices, {
+            foreignCurrency: false,
+            onAccount: 'customer',
+          }),
+        ).toEqual({ kind: 'on_account', partnerType: 'customer' });
+      },
+    );
+
     it('does not put a payment on account while its invoice only waits', () => {
       const invoices = { 'RE-2026-00001': outgoing(119000, { booked: false }) };
 
@@ -350,6 +374,19 @@ describe('planPayment', () => {
           onAccount: 'customer',
         }),
       ).toMatchObject({ kind: 'hold', reason: 'foreign_currency_payment' });
+    });
+
+    it('says which currency an assigned payment waits for', () => {
+      expect(
+        plan(payment(65046, 'Rechnung', { currency: 'USD' }), INVOICES, {
+          foreignCurrency: false,
+          onAccount: 'supplier',
+        }),
+      ).toEqual({
+        kind: 'hold',
+        reason: 'foreign_currency_payment',
+        detail: { currency: 'USD' },
+      });
     });
   });
 });
