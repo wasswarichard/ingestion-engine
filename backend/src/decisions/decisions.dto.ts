@@ -64,6 +64,18 @@ export class DecisionDto {
   decidedAt!: Date | null;
 }
 
+/** One page of the queue of questions. */
+export class DecisionListDto {
+  @ApiProperty({ description: 'All questions that fit the filter.' })
+  total!: number;
+
+  @ApiProperty({ description: 'Questions still open, whatever the filter.' })
+  open!: number;
+
+  @ApiProperty({ type: [DecisionDto], description: 'This page of them.' })
+  items!: DecisionDto[];
+}
+
 /** One answer that was given. */
 export class DecisionAnswerDto {
   @ApiProperty({ description: '1 for the first answer, counting up.' })

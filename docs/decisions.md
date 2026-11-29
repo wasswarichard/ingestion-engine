@@ -1401,3 +1401,33 @@ ages and the new `count` per side are always those of everything. Without
   gives both.
 - **Cost, accepted:** the server still reads all open items to cut a page,
   because the totals need them anyway. At this size that is 15 ms (D83).
+
+## D94 — An answer is previewed on the screen before it is given (2026-11-29)
+
+The screen of one question shows its evidence, what the system proposes
+(or that it proposes nothing, and why), every answer given so far, and a
+control that fits the kind of question. "See what it would do" asks the
+server for the preview (D63) and shows it in a dialog: what is booked or
+reversed and each account's balance before and after. Only "Give this
+answer" in that dialog changes anything.
+
+- **Reason:** the finance lead decides about hundreds of bookings with one
+  click. They see the consequence first, from the same code that will
+  apply it, not an estimate.
+- **The proposal is filled in, never applied.** A question with a
+  proposal opens with it chosen; it still takes the preview and the click.
+- **A changed answer is said to be one:** the form says that the present
+  bookings are reversed and booked again, and the same answer cannot be
+  sent twice.
+- **After an answer every other view is asked again:** the books, the open
+  items and the queue all change with it.
+- **The evidence and the answers are free-form on the wire** (they depend
+  on the kind of question), so the page reads them field by field and
+  leaves out what is missing or of another type instead of guessing.
+- **The queue is paged by the server** (`limit`, `offset`, with `total`
+  and the number still open): 33 of the 47 questions on the real export
+  are single payments, and that number grows with the data.
+- **Dependency:** `@mantine/notifications`, for the confirmation after an
+  answer. The dialog is Mantine's own `Modal`.
+- **The tax advisor's view of this screen makes no call** and says whose
+  part it is.

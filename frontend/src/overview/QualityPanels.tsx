@@ -9,6 +9,7 @@ import type { Role } from '../api/client.ts'
 import { DataTable } from '../components/ui/DataTable.tsx'
 import { NoDataFound } from '../components/ui/NoDataFound.tsx'
 import { QueryPanel } from '../components/ui/QueryPanel.tsx'
+import { ViewLink } from '../components/ui/ViewLink.tsx'
 import {
   batchLabel,
   count,
@@ -35,7 +36,14 @@ function Waiting({ caption, items }: { caption: string; items: Tally[] }) {
   )
 }
 
-function Figure({ title, value }: { title: string; value: string }) {
+interface FigureProps {
+  title: string
+  value: string
+  /** A view that shows what the figure counts. */
+  to?: string
+}
+
+function Figure({ title, value, to }: FigureProps) {
   return (
     <Paper p="md">
       <Text size="sm" c="dimmed">
@@ -44,6 +52,7 @@ function Figure({ title, value }: { title: string; value: string }) {
       <Text size="xl" fw={700}>
         {value}
       </Text>
+      {to !== undefined && <ViewLink to={to}>Answer them</ViewLink>}
     </Paper>
   )
 }
@@ -70,7 +79,11 @@ function Result({ data }: { data: Quality }) {
           title="Bank transactions booked"
           value={`${count(bank.booked)} of ${count(bank.transactions)}`}
         />
-        <Figure title="Questions for you" value={count(open)} />
+        <Figure
+          title="Questions for you"
+          value={count(open)}
+          to={open > 0 ? '/decisions' : undefined}
+        />
         <Figure
           title="Bookings traced to a file and line"
           value={`${count(data.lineage.traced)} of ${count(data.lineage.lines)}`}

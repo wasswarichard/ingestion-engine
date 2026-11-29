@@ -3,6 +3,7 @@
  * render with a fresh query client so no test sees another's answers.
  */
 import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -77,7 +78,10 @@ export function renderWithClient(ui: ReactNode, at = '/'): Rendered {
   const queryClient = new QueryClient()
   let address = at
   render(
-    <MantineProvider theme={theme}>
+    // env="test": no transitions and no portals, so a dialog is in the page
+    // as soon as it opens.
+    <MantineProvider theme={theme} env="test">
+      <Notifications />
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[at]}>
           <AddressProbe report={(now) => (address = now)} />

@@ -761,3 +761,30 @@ will not be later.
   now at a narrower minimum; the page itself never scrolls sideways.
 - **Not built:** a search for an invoice by partner or amount. The box on
   the books page takes an exact invoice number only.
+
+### 30. The questions screen (U3, 2026-11-29)
+
+- **Tried on the real data first, then pinned by tests.** In the running
+  stack the queue showed 47 questions on two pages. For one supplier
+  description the preview said 29 invoices and 24 payments would be
+  booked and showed four accounts before and after; Cancel left all 47
+  open, which the agent checked through the API, not by looking.
+- **One answer was really given, on my local database, and the agent told
+  me.** To see what no test sees (the dialog closing, the notification,
+  the question turning into "answered" with its history, the queue going
+  to 46) it answered the one question that books nothing: the overpayments
+  are kept as credit. It chose that one on purpose and said so before I
+  could find it changed.
+- **Ten new tests failed, and none of them for the screen.** A
+  notification from one test was still on the page in the next, and some
+  assertions read the recorded requests before the request had gone out.
+  The agent fixed the tests' set-up and timing; it did not touch the
+  screen to make them pass.
+- **Four branches were unreachable or untested**, shown by coverage. Two
+  were code that could not run (an error that is always of one type; an
+  answer that is never empty where it was checked): the code was
+  simplified. Two were real cases (a partner taken out again; evidence
+  without a list): they got tests.
+- **A change to the API's answer, made knowingly.** The list of questions
+  became an object with a total instead of a bare list, so that it can be
+  paged. The API tests were updated with it; nothing else read that list.

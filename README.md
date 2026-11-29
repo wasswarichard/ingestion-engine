@@ -36,7 +36,7 @@ merged; this section is updated with each one.
 | API: loads, books, open items, quality, lineage, decisions; two roles, validated input, typed errors, readiness | done |
 | Interface, overview: loads with their stages, start and retry, what loaded, what waits (Mantine) | done |
 | Interface, books: trial balance, an account's lines, open items by age, an invoice's path to file and line; paged lists | done |
-| Interface: decisions | planned (U3) |
+| Interface, questions: the queue, one question with its evidence and proposal, a preview of what an answer does, the answer, and changing it | done |
 
 ## Who it is for
 
