@@ -207,20 +207,29 @@ Before the build (the customer document is due "before you build"):
 - [x] D2 (ef12530, pull request 2 merged 2026-11-29) `docs/data-findings.md`: section 1 with file and line references
       and counts, and Q1 to Q8 answered from the data or marked "decision
       for the finance lead".
-- [ ] D3 (written 2026-11-29, in review) `docs/design.md`, first version: data model, pipeline, rules,
+- [x] D3 (c858ad8, pull request 3 merged 2026-11-29) `docs/design.md`, first version: data model, pipeline, rules,
       alternatives rejected (Prisma and generated migrations, plain SQL
       without an ORM, SQLite, a model for matching, updating rows in place,
       a queue service). Finished in Z1.
 
 Foundation:
 
-- [ ] B1 `@nestjs/sequelize` connection (first check: Sequelize 6 and
+- [ ] B1 (written 2026-11-29, in review) `@nestjs/sequelize` connection (first check: Sequelize 6 and
       `sequelize-typescript` decorators under ESM and Vitest), the umzug
       runner and migration 001, written by hand (tenant, run, stage, source_file, raw_record, row-level
       security as raw SQL); the models for those tables; the tenant
       transaction helper; the integration test harness on real PostgreSQL;
       a tenant-isolation test. Each later increment that changes the schema
       starts with its own migration file, reviewed first.
+- [ ] L1 Logging (added 2026-11-29 at the owner's request, placed after B1
+      so that every later increment logs its own events): one logger for
+      the application, JSON lines in the container and readable lines in
+      development; start-up, database connection and applied migrations;
+      one line per HTTP request (method, path, status, duration); the level
+      from `LOG_LEVEL`. Logs carry ids and counts, never the content of an
+      export row; SQL logging stays off unless asked for, and then without
+      bound values. From B3 on, each run and stage logs start, finish with
+      counts, and failure with the reason.
 - [ ] B2 Core parsing: German and ISO dates, German numbers to cents, bank
       amount strings to cents, rates to scaled integers, CSV dialects and
       encodings; money and rounding. Unit tests for every case.

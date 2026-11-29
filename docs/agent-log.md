@@ -135,3 +135,41 @@ decide anything. Four decisions, not five. Corrected in
 
 How it was caught: by having to say, case by case, which entries would be
 booked. A count in a table did not force that; a posting rule did.
+
+### 9. The first database increment: five things the tests caught (2026-11-29)
+
+Before building on it, the agent proved the riskiest assumption with a
+throwaway test: that Sequelize 6 (CommonJS, decorators) works inside
+NestJS 12 (ESM only) under Vitest. It does. Then, in B1:
+
+- **Defaults that were not there.** The migration first used Sequelize's
+  `DataTypes.UUIDV4` and `DataTypes.NOW`. Reading back the created schema
+  showed no default on any id or timestamp column: Sequelize fills those in
+  from JavaScript and writes nothing into the table definition. Caught
+  because the agent queried `information_schema` instead of trusting the
+  call. Now real database defaults, with a test that inserts by SQL.
+- **"No tenant" is not always NULL.** The policy compared the tenant column
+  with `current_setting(...)::uuid`, on the assumption that an unset
+  setting is NULL. On a connection that carried a tenant in an earlier
+  transaction PostgreSQL returns an empty string, and the cast raised an
+  error. It failed closed, but for the wrong reason and with a confusing
+  message. Caught by the isolation test that runs on a single pooled
+  connection. I had already approved the migration when this was found;
+  the policy now uses `NULLIF(..., '')`, and a second test covers writing.
+- **Rejections nobody was waiting for.** Three tests created two failing
+  promises side by side and awaited them one after the other. All tests
+  passed, yet the test command exited 1: Vitest reports a rejection that
+  is not yet awaited as an unhandled error. Caught because the gate's exit
+  code was read, not the "passed" line.
+- **A table renamed behind my back.** The connection's snake_case naming
+  rule also renamed Sequelize's own `SequelizeMeta` table. Caught by the
+  migration test's list of tables; the name is now given explicitly.
+- **A branch that could not be covered.** Coverage fell to 75 percent of
+  branches on two lines: a check for an impossible case, and a branch the
+  compiler generates for decorator metadata. The agent did not add an
+  ignore comment (the rules forbid loosening a guard). It removed the
+  impossible check and injected the connection by token with a type-only
+  import, which generates no branch.
+
+Rules added to `CLAUDE.md` from this: read back the schema a migration
+creates; never hold two rejecting promises side by side in a test.
