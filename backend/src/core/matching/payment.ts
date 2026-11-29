@@ -39,10 +39,7 @@ function hold(
   return { kind: 'hold', reason, detail };
 }
 
-// M-EXACT / M-NORM: one number, the amount owed (NORM: the number had to be
-// read from a sentence or without its hyphen). M-SUM: several numbers, their
-// sum. M-PART: lower, the rest stays open. M-OVER: higher, the excess is the
-// partner's credit. Everything else waits: a payment is never assigned to
+// Matched only by the invoice numbers named. A payment is never assigned to
 // the nearest invoice, and a lower payment is never treated as a discount.
 export function planPayment(
   payment: PaymentToMatch,

@@ -2,10 +2,8 @@ import { cents, convertToEur, type Cents, type RateE4 } from '../money.js';
 import type { IsoDate } from '../parse/date.js';
 import type { InvoiceDirection, InvoiceKind } from '../validate/invoice.js';
 
-// Posting rules for invoices, as pure functions. Accounts (SKR04):
-//   1200 receivables  3300 payables  1406 input VAT 19 %
-//   3806 VAT 19 %  3801 VAT 7 %  4400 revenue 19 %  4300 revenue 7 %
-//   4125 tax-free within the EU  4120 tax-free outside the EU
+// Accounts are the customer's SKR04 chart; docs/design.md section 5 lists
+// which rule books to which.
 
 export const RECEIVABLES = '1200';
 export const PAYABLES = '3300';

@@ -1,9 +1,8 @@
 import type { MigrationContext } from '../types.js';
 
-// Row-level security checks the row that is written, not what it points
-// to: a plain foreign key would accept another tenant's row. A foreign key
-// over (tenant_id, column) requires the referenced row to be of the same
-// tenant. A NULL column is not checked.
+// Row-level security checks the row that is written, not what it points to.
+// A foreign key over (tenant_id, column) makes the referenced row belong to
+// the same tenant.
 export async function referenceWithinTenant(
   { queryInterface, transaction }: MigrationContext,
   table: string,
