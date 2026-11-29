@@ -742,3 +742,22 @@ fails.
 - **Rejected:** verifying inside the test suite only (a reviewer would have
   to read tests); checking against the application's live database (a
   check that can be affected by what a user just did proves less).
+
+## D58 — The first four migrations are renamed after all (2026-11-29)
+
+This replaces the second half of D55. `001-foundation` to `004-invoices`
+become `20261129102540-foundation`, `20261129111405-master-data`,
+`20261129111406-raw-record-fields` and `20261129112513-invoices`, the times
+they were first committed. What they do is unchanged.
+
+- **Reason:** one naming scheme for all migrations, as the owner asked. Two
+  schemes in one folder would need explaining for as long as the folder
+  exists.
+- **Why it was safe here, and would not be later:** the name is what a
+  database records as applied. A renamed migration looks new, and an
+  existing database would try to apply it again and fail. At this point no
+  database but the local development one had them applied; its records
+  were updated with one statement
+  (`UPDATE "SequelizeMeta" SET name = ... WHERE name = ...`), and the
+  application then reported "schema is current". Once a database exists
+  that I do not control, a merged migration is never renamed again.

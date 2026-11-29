@@ -264,8 +264,7 @@ Do not ask; apply the rule.
 - **Migrations are written by hand, by me, when a change makes sense.**
   One file per schema change in `backend/migrations/`, named by the time it
   was written as Sequelize's own tool names them
-  (`YYYYMMDDHHMMSS-what-it-does.ts`; owner, 2026-11-29; the first four,
-  `001` to `004`, predate the rule), with `up` and `down`, applied in order, each in one transaction, recorded in
+  (`YYYYMMDDHHMMSS-what-it-does.ts`; owner, 2026-11-29), with `up` and `down`, applied in order, each in one transaction, recorded in
   `SequelizeMeta`. Never `sequelize.sync()`, never a generated migration.
   A migration that has been committed is never edited; a fix is a new file.
   What Sequelize cannot express is raw SQL inside the migration: row-level

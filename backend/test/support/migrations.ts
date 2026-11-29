@@ -1,10 +1,10 @@
 // The migrations in the order they are applied. A test that needs the list
 // names it once here.
 export const ALL_MIGRATIONS = [
-  '001-foundation',
-  '002-master-data',
-  '003-raw-record-fields',
-  '004-invoices',
+  '20261129102540-foundation',
+  '20261129111405-master-data',
+  '20261129111406-raw-record-fields',
+  '20261129112513-invoices',
   '20261129113000-same-tenant-references',
   '20261129114500-journal',
 ];

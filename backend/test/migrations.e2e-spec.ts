@@ -91,7 +91,7 @@ describe('migrations on a real database', () => {
       ALL_TABLES.filter((table) => !journalTables.includes(table)),
     );
 
-    // 004 created the invoice tables; reverting it leaves the rest.
+    // invoices created the invoice tables; reverting it leaves the rest.
     await migrator.down();
     expect(await tables()).toEqual(
       ALL_TABLES.filter(
@@ -100,7 +100,8 @@ describe('migrations on a real database', () => {
       ),
     );
 
-    // 003 added a column to raw_record; reverting it removes the column.
+    // raw-record-fields added a column to raw_record; reverting it removes
+    // the column.
     await migrator.down();
     const columns = await db.sequelize.query(
       `SELECT column_name FROM information_schema.columns
@@ -109,7 +110,8 @@ describe('migrations on a real database', () => {
     );
     expect(columns).toEqual([]);
 
-    // 002 created four tables; reverting it leaves those of 001.
+    // master-data created four tables; reverting it leaves those of
+    // foundation.
     await migrator.down();
     expect(await tables()).toEqual([
       'import_run',

@@ -1,24 +1,24 @@
 import { referenceWithinTenant } from './support/same-tenant.js';
 import type { Migration, MigrationContext } from './types.js';
 
-// Adds the tenant to every reference created by migrations 001, 002 and
-// 004, so that a row cannot point at another tenant's record. Later
+// Adds the tenant to every reference created by the migrations before it
+// (foundation, master-data, invoices), so that a row cannot point at another tenant's record. Later
 // migrations do this for their own tables.
 
 // [table, column, referenced table]
 const REFERENCES: [string, string, string][] = [
-  // 001
+  // foundation
   ['run_stage', 'run_id', 'import_run'],
   ['source_file', 'run_id', 'import_run'],
   ['raw_record', 'source_file_id', 'source_file'],
   ['raw_record', 'duplicate_of_id', 'raw_record'],
-  // 002
+  // master-data
   ['partner', 'raw_record_id', 'raw_record'],
   ['partner', 'merged_into_id', 'partner'],
   ['account', 'raw_record_id', 'raw_record'],
   ['fx_rate', 'raw_record_id', 'raw_record'],
   ['issue', 'raw_record_id', 'raw_record'],
-  // 004
+  // invoices
   ['invoice', 'partner_id', 'partner'],
   ['invoice_version', 'invoice_id', 'invoice'],
   ['invoice_version', 'raw_record_id', 'raw_record'],

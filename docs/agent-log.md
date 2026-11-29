@@ -391,3 +391,26 @@ comment that restates the code is a liability.
   a small pure function so that both outcomes are tested.
 - **On the real export:** all 9 checks pass, from `npm run verify` and
   from the Docker image alike.
+
+### 18. Renaming merged migrations: asked twice, then done carefully (2026-11-29)
+
+I asked for timestamp names on migrations. The agent renamed the two that
+were not merged yet and left the four merged ones, explaining that the
+name is what a database records as applied, and asked whether I wanted
+them renamed anyway. It raised the question three times in its summaries
+without acting. When I told it to go ahead, it:
+
+- set the half-finished bank increment aside untouched and did the rename
+  as its own change from `main`, so that the pull request contains nothing
+  else;
+- took each new name from the time the file was first committed, not an
+  invented one;
+- did not delete the local database to make the problem go away, but
+  updated its record of applied migrations with one statement and then
+  started the application to confirm it applied nothing again;
+- left the decision log and this log as they were where they mention the
+  old names: they record what was true when written.
+
+The earlier decision (D55) said the four would not be renamed. It is not
+edited; D58 replaces that part and says why the rename was safe now and
+will not be later.

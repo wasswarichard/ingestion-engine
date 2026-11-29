@@ -150,4 +150,8 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   }
 }
 
-export const migration: Migration = { name: '002-master-data', up, down };
+export const migration: Migration = {
+  name: '20261129111405-master-data',
+  up,
+  down,
+};

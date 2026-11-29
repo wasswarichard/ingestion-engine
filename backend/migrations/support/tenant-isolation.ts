@@ -1,7 +1,7 @@
 import type { MigrationContext } from '../types.js';
-import { APP_ROLE, TENANT_SETTING } from '../001-foundation.js';
+import { APP_ROLE, TENANT_SETTING } from '../20261129102540-foundation.js';
 
-// NULL when none is set (see migration 001 for the NULLIF).
+// NULL when none is set (see the foundation migration for the NULLIF).
 const CURRENT_TENANT = `NULLIF(current_setting('${TENANT_SETTING}', true), '')::uuid`;
 
 // Row-level security on; the application role may read, insert and update
