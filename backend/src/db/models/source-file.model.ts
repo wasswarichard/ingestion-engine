@@ -4,14 +4,8 @@ import type {
   InferCreationAttributes,
 } from 'sequelize';
 import { Column, DataType, Model, Table } from 'sequelize-typescript';
+import type { SourceFileKind } from '../../core/files/export-files.js';
 import { idColumn } from './columns.js';
-
-export type SourceFileKind =
-  | 'partners'
-  | 'invoices'
-  | 'bank_transactions'
-  | 'fx_rates'
-  | 'chart_of_accounts';
 
 // A file that was received, known by the SHA-256 of its bytes.
 @Table({ tableName: 'source_file' })

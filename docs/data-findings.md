@@ -19,7 +19,8 @@ it disagrees with this document, one of the two is wrong and
 `docs/results.md` will say which.
 
 Line numbers count the header as line 1. For the bank file they point to
-the line holding the transaction's `id`.
+the line on which the transaction starts (its opening brace), which is
+also the line number the system stores for it.
 
 ## 1. The files
 
@@ -122,10 +123,10 @@ outgoing payments incoming ones.
 | Reference | Count | Example | Outcome |
 | --- | --- | --- | --- |
 | Exactly one invoice number | 1,133 | | Rule. |
-| One invoice number inside a sentence | 90 | TX000393 `:356` | Rule: the number is extracted. |
-| One invoice number without its first hyphen (`RE2026-…`) | 52 | TX000508 `:336` | Rule: normalised, then matched. |
+| One invoice number inside a sentence | 90 | TX000393 `:355` | Rule: the number is extracted. |
+| One invoice number without its first hyphen (`RE2026-…`) | 52 | TX000508 `:335` | Rule: normalised, then matched. |
 | Both: no hyphen, inside a sentence | 5 | | Rule. |
-| Two invoice numbers | 19 | TX000914 `:116` | Rule: in all 19 the amount equals the sum of both invoices. |
+| Two invoice numbers | 19 | TX000914 `:115` | Rule: in all 19 the amount equals the sum of both invoices. |
 | No invoice number | 63 | | See 4.3. |
 
 ### 4.2 Do the amounts agree? (1,299 transactions that name invoices)
@@ -134,8 +135,8 @@ outgoing payments incoming ones.
 | --- | --- | --- | --- |
 | Amount equals the invoice's valid amount | 1,202 | | Rule: matched, certain. |
 | Two invoices, amount equals their sum | 19 | | Rule: matched, certain. |
-| Amount is exactly half of the invoice | 55 | TX000110 `:166` | Rule: payment booked, the other half stays open (Q2). |
-| Amount is exactly 10.00 more than the invoice | 18 | TX000225 `:1026` | Decision (Q3). |
+| Amount is exactly half of the invoice | 55 | TX000110 `:165` | Rule: payment booked, the other half stays open (Q2). |
+| Amount is exactly 10.00 more than the invoice | 18 | TX000225 `:1025` | Decision (Q3). |
 | Invoice was reduced by the second export after it had been paid in full | 4 | RE-2026-00194 | Decision (Q1). |
 | Invoice was reduced by the second export after half of it had been paid | 1 | RE-2026-00098 | Rule: still a partial payment; less remains open. |
 

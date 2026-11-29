@@ -25,7 +25,8 @@ merged; this section is updated with each one.
 | Database connection, migration runner, first migration, tenant isolation | done |
 | Logging: JSON lines, one per request, start-up and migrations | done |
 | Reading values: dates, amounts, rates, encodings, CSV | done |
-| Landing, validation, invoice versions | planned (B3 to B5) |
+| Stage 1, landing: files by content hash, every row raw with its line | done |
+| Validation, invoice versions | planned (B4, B5) |
 | Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |
