@@ -214,14 +214,14 @@ Before the build (the customer document is due "before you build"):
 
 Foundation:
 
-- [ ] B1 (written 2026-11-29, in review) `@nestjs/sequelize` connection (first check: Sequelize 6 and
+- [x] B1 (1b04e05, pull request 4 merged 2026-11-29) `@nestjs/sequelize` connection (first check: Sequelize 6 and
       `sequelize-typescript` decorators under ESM and Vitest), the umzug
       runner and migration 001, written by hand (tenant, run, stage, source_file, raw_record, row-level
       security as raw SQL); the models for those tables; the tenant
       transaction helper; the integration test harness on real PostgreSQL;
       a tenant-isolation test. Each later increment that changes the schema
       starts with its own migration file, reviewed first.
-- [ ] L1 Logging (added 2026-11-29 at the owner's request, placed after B1
+- [ ] L1 (written 2026-11-29, in review) Logging (added 2026-11-29 at the owner's request, placed after B1
       so that every later increment logs its own events): one logger for
       the application, JSON lines in the container and readable lines in
       development; start-up, database connection and applied migrations;

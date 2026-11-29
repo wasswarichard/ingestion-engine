@@ -173,3 +173,26 @@ NestJS 12 (ESM only) under Vitest. It does. Then, in B1:
 
 Rules added to `CLAUDE.md` from this: read back the schema a migration
 creates; never hold two rejecting promises side by side in a test.
+
+### 10. Logging: one bug, and one thing checked instead of remembered (2026-11-29)
+
+I asked for logging while the database increment was in progress. The
+agent did not fold it into that pull request; it put it into the plan as
+its own increment, placed before the pipeline so that every later
+increment logs its own events, and added the rule about row content to
+`CLAUDE.md` first.
+
+- **Checked instead of remembered.** The agent's knowledge of NestJS is
+  older than version 12. It read the installed logger's type definitions
+  before writing anything and found that this version already supports
+  structured fields at the top level of a JSON line and masking of named
+  keys. Its first plan had been to write both by hand.
+- **The bug.** The request log first used Express's `request.path`. A test
+  for an unknown address expected `/api/unknown` in the log and got
+  `/unknown`: Express shortens that property while a request passes
+  through mounted routers, so the logged path depended on how far the
+  request had travelled. Caught by the test that goes through the real
+  application over HTTP; the unit test with a hand-made request object
+  passed, because it contained the same wrong assumption. The path is now
+  taken from the address as the client sent it, with the query string cut
+  off, and the unit test's fake request has the two properties differ.
