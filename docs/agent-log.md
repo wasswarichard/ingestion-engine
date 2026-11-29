@@ -8,9 +8,7 @@ How AI agents were used to build this, written as the work happens.
 - **Context it is given:** [CLAUDE.md](../CLAUDE.md) (the rules: one
   increment at a time, gates before review, no export data anywhere, every
   decision logged, guards never loosened) and [plan.md](../plan.md) (the
-  increments in order, the baseline from profiling, the cut line). Both
-  were adapted from the files I use in a university course on building
-  coding agents and in my day job.
+  increments in order, the baseline from profiling, the cut line).
 - **How the work is split:** one increment of the plan is one pull request.
   The agent implements and runs the gates; I review the diff and the gate
   output and merge. The agent never merges.

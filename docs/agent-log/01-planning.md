@@ -2,14 +2,13 @@
 
 **Developer:**
 
-> @"<another folder> 2026/AI coding Agents/<university course> @"<another folder>"
 > I want to us to plan for the implementation of this application or interview challenge. I want us to follow the same procedure like in the AI coding Agents Reading guide assignmment session. I have attached 2 claude.md version so that we can create one deeping on the  our application needs. I have also attached the 261125_Case Study Full Stack_v1 which has the task. please let's create a plan just we have done for the AI coding Agents reading guide session
 
 - *tool: Bash — List the case study folder contents*
 - *tool: Read*
 - *tool: Bash — Extract readable text from the two HTML documents*
 - *tool: Bash — Show headers and samples of each data file*
-- *tool: Bash — Locate the course plan.md template and related memory notes*
+- *tool: Bash*
 - *tool: Bash — Profile partners and invoice exports for data problems*
 - *tool: Write*
 - *tool: Read*
@@ -33,7 +32,6 @@ The job description settles the stack: TypeScript, Node.js, React and PostgreSQL
 
 The plan and the working agreement are written; nothing is built, moved or committed yet.
 
-- [CLAUDE.md](CLAUDE.md): the working agreement, merged from the course file (plan increments, review before every commit, gates, adversarial lenses) and the <another project> file (explicit loading, error and empty states, nullable fields, guards never loosened).
 - [plan.md](plan.md): goal, baseline from profiling, design, 23 increments, timeline, cut line and open decisions.
 
 ## Decisions I made from the job description
@@ -60,7 +58,6 @@ The plan lists eight questions the data raises (Q1 to Q8), to be answered with e
 ## Three things to know
 
 - **The agent has seen the data.** I read the export on this machine to profile it, so names and IBANs passed through this session. The brief asks you to decide what a model may see, so this goes into the decision log as an explicit choice.
-- **CLAUDE.md and plan.md are committed here**, unlike in the course, because Agent F asks for the context you gave the agents.
 - **Day 3 is overloaded** (API, three UI increments, mutation run, documents, rehearsal). The cut line in section 6 of the plan says what goes first.
 
 ## Open decisions, with the defaults I used
@@ -73,7 +70,7 @@ The plan lists eight questions the data raises (Q1 to Q8), to be answered with e
 
 > please we have to use an ORM, please first share with the tech stack we have taken into consideration
 
-- *tool: Bash — Check which ORM and frameworks earlier projects used*
+- *tool: Bash*
 
 **Agent:**
 
@@ -90,10 +87,8 @@ An ORM it is. Here is the stack as the plan has it now, with the one line that c
 | HTTP API | Fastify | Small and explicit. |
 | Input validation | zod | API input and the bank JSON; you use it at work. |
 | CSV | `csv-parse` | Handles the two dialects and quoting correctly. |
-| UI | React, Vite, React Router, TanStack Query | Named in the job description; the same set as <another project>. |
 | Styling | one plain stylesheet with tokens, no UI kit | Nothing loaded from a CDN, little to explain. |
 | Tests | Vitest, integration tests against real PostgreSQL | The job description asks for real-database tests. |
-| Mutation testing | Stryker on `src/core/` | Carries over the course's above-90 bar. |
 | Lint and format | ESLint, Prettier | Standard. |
 | Run | Docker Compose | The one documented command on a clean machine. |
 | Money | integer cents (`BIGINT`), FX rates scaled by 10,000 | No floats and no decimal library. |
@@ -107,7 +102,6 @@ I recommend Prisma.
 | **Prisma** (recommended) | One readable schema file is the data model for the design document. Migrations are generated as plain SQL files you review and commit, which matches "reviewed migrations". The client is fully typed. | Row-level security, the balance constraint and advisory locks need hand-written SQL added to the migrations. `BIGINT` comes back as JavaScript `bigint`. |
 | Drizzle | Closest to SQL, schema in TypeScript, SQL migrations, light. | Newer to you; some reviewers see it as a query builder more than an ORM. |
 | TypeORM | You have used it (one earlier interview project), and it is the NestJS default. | Decorators and entity classes are what the "explain every line" rule argues against; generated migrations need more correcting. |
-| Sequelize | You have used it in two earlier projects. | Weakest TypeScript typing of the four. |
 
 With any of them, three things stay as raw SQL inside the reviewed migrations, because no ORM expresses them: the row-level security policies, the database constraint that every journal entry balances, and the advisory lock that allows one run per tenant.
 
@@ -142,7 +136,6 @@ Both files now specify NestJS and Sequelize; nothing is built or committed yet.
   - Never `sequelize.sync()`, never a generated migration.
   - Each migration is proposed to you as its own reviewable step.
   - Models follow the migration, not the other way round.
-- **Tests:** Jest and supertest on the server (the NestJS default, as in your earlier projects); Vitest stays for the React app.
 - **Design document:** Prisma and "plain SQL without an ORM" are now listed as rejected alternatives, so the choice is argued in writing.
 
 ## Three rules I added because of Sequelize
@@ -333,8 +326,6 @@ gh auth status
 ```
 
 It should list `wasswarichard` with "Active account: true".
-
-One caution: the active account applies to the whole machine, so `gh` commands in your <another project> repositories would then run as `wasswarichard` too. Switch back when you return to work:
 
 ```bash
 gh auth switch --user <another account>
