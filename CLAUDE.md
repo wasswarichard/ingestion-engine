@@ -184,7 +184,7 @@ npm run test             # vitest: backend unit and HTTP tests (integration
 npm run coverage         # the same with thresholds: 90 lines, branches,
                          # functions, statements, per application
 npm run build            # nest build, vite build
-npm run verify           # from B6: the invariants on the real export
+npm run verify           # the invariants, on the real export in export/
 ```
 
 The backend tests need the Compose database (`docker compose up -d db`).
