@@ -166,7 +166,7 @@ Questions the data raises, to be settled in D2 with evidence, not assumed:
 
 Before the build (the customer document is due "before you build"):
 
-- [ ] P0 Repository and bootstrap, the first commit on `main`: `.gitignore`
+- [x] P0 (d61fdd1) Repository and bootstrap, the first commit on `main`: `.gitignore`
       (`export/*` except its READMEs, `.local/`, build output); the brief in
       `requirements/`, the data in `export/`; `backend/` from `nest new`
       reduced to a health endpoint under `/api`, serving the built UI;
@@ -178,7 +178,11 @@ Before the build (the customer document is due "before you build"):
       Scope note 2026-11-29: README, decision log and agent log moved here
       from D2 and Z1 at the owner's request; they are extended by every
       later increment.
-- [ ] D1 `docs/customer.md`: press release and FAQ, one to two pages. Who
+      Done 2026-11-29: typecheck, lint, build exit 0; backend 1 unit and 4
+      HTTP tests, frontend 4 tests; coverage 100 percent of statements,
+      branches, functions and lines in both; `docker compose up --build`
+      answered `/api/health` and served the UI; 46 files, no export data.
+- [ ] D1 `docs/customer.md` (written 2026-11-29, in review): press release and FAQ, one to two pages. Who
       the finance lead is, what they see and do on day one and on the day
       the second export arrives, the questions they and the tax advisor ask.
 - [ ] D2 `docs/data-findings.md`: section 1 with file and line references

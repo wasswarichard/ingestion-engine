@@ -202,7 +202,7 @@ was caught is written down as it happens in
 
 | Asked for | Where |
 | --- | --- |
-| Customer document | `docs/customer.md` (increment D1) |
+| Customer document | [docs/customer.md](docs/customer.md) |
 | Design document | `docs/design.md` (D3, finished in Z1) |
 | Working system with tests | this repository |
 | Decision log | [docs/decisions.md](docs/decisions.md) |
