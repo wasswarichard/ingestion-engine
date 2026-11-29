@@ -5,6 +5,7 @@ import { DEFAULT_DATABASE_URL } from '../src/db/database.config.js';
 import { migrateUp } from '../src/db/migrate.js';
 import { ImportRun, RunStage } from '../src/db/models/index.js';
 import { ensureTenant, withTenant } from '../src/db/tenant.js';
+import { matchBank } from '../src/pipeline/bank.js';
 import { loadInvoices } from '../src/pipeline/invoices.js';
 import { landBatch } from '../src/pipeline/land.js';
 import { loadMasterData } from '../src/pipeline/master-data.js';
@@ -29,6 +30,7 @@ const CHART =
     'account,name,type',
     '1200,Forderungen,asset',
     '1406,Vorsteuer 19,asset',
+    '1800,Bank,asset',
     '3300,Verbindlichkeiten,liability',
     '3801,USt 7,liability',
     '3806,USt 19,liability',
@@ -105,6 +107,7 @@ describe('verifying an export', () => {
         'parse',
         'resolve',
         'post',
+        'match',
       ]);
       expect(result.stages[3].counts).toMatchObject({ posted: 2, held: 1 });
       await withTenant(db.sequelize, tenantId, async (transaction) => {
@@ -117,6 +120,7 @@ describe('verifying an export', () => {
         expect(run?.finishedAt).toBeInstanceOf(Date);
         const stages = await RunStage.findAll({ transaction });
         expect(stages.map((stage) => stage.status)).toEqual([
+          'done',
           'done',
           'done',
           'done',
@@ -201,27 +205,42 @@ describe('verifying an export', () => {
 
       expect(checks.map((check) => [check.name, check.ok])).toEqual([
         ['Every landed file has all of its rows', true],
-        ['Every row of a processed file has an outcome', true],
+        ['Every row has an outcome', true],
         ['Every journal entry balances', true],
         ['Every journal entry has at least two lines', true],
         ['Every valid invoice version is booked once, or held, or zero', true],
         ['Every replaced version has had its booking reversed', true],
         ['Every reversal is the mirror image of its entry', true],
+        ['Every bank transaction is booked once, or held', true],
+        ['The bank account in the books agrees with the statement', true],
+        ['Every matched payment is booked in full', true],
         ['Every line on receivables or payables names its partner', true],
       ]);
       const detail = Object.fromEntries(
         checks.map((check) => [check.name, check.detail]),
       );
       expect(detail['Every journal entry balances']).toBe(
-        // A 1,190.00 and its reversal, then 1,071.00, and B 214.00.
-        '4 entries; debits 3,665.00, credits 3,665.00',
+        // A 1,190.00, its payment and its reversal, then 1,071.00, and
+        // B 214.00.
+        '5 entries; debits 4,855.00, credits 4,855.00',
       );
       expect(
         detail['Every valid invoice version is booked once, or held, or zero'],
       ).toBe('3 invoices: 2 booked, 1 held, 0 zero');
-      expect(detail['Every row of a processed file has an outcome']).toBe(
-        // 8 accounts, 2 partners, 1 rate and 4 invoice versions.
-        '15 loaded, 1 duplicates, 0 rejected, 2 bank rows not yet processed',
+      // 9 accounts, 2 partners, 1 rate, 4 invoice versions, 2 transactions.
+      expect(detail['Every row has an outcome']).toBe(
+        '18 loaded, 1 duplicates, 0 rejected',
+      );
+      expect(detail['Every bank transaction is booked once, or held']).toBe(
+        '2 transactions: 1 booked, 1 held',
+      );
+      // The payment of 1,190.00 is booked; the 119.00 we paid for the held
+      // invoice waits.
+      expect(
+        detail['The bank account in the books agrees with the statement'],
+      ).toBe('booked 1,190.00, account 1800 1,190.00; waiting: EUR -119.00');
+      expect(detail['Every matched payment is booked in full']).toBe(
+        '1 payments matched to 1 invoices',
       );
       expect(
         detail['Every replaced version has had its booking reversed'],
@@ -248,9 +267,7 @@ describe('verifying an export', () => {
       const run = await findOrCreateRun(db.sequelize, tenantId, 'base');
       await landBatch(db.sequelize, tenantId, run.id, files.dir, 'base');
 
-      expect(await failing()).toEqual([
-        'Every row of a processed file has an outcome',
-      ]);
+      expect(await failing()).toEqual(['Every row has an outcome']);
     });
 
     it('finds valid invoices that are neither booked nor held', async () => {
@@ -258,6 +275,7 @@ describe('verifying an export', () => {
       await landBatch(db.sequelize, tenantId, run.id, files.dir, 'base');
       await loadMasterData(db.sequelize, tenantId);
       await loadInvoices(db.sequelize, tenantId);
+      await matchBank(db.sequelize, tenantId);
 
       expect(await failing()).toEqual([
         'Every valid invoice version is booked once, or held, or zero',
@@ -370,7 +388,7 @@ describe('verifying an export', () => {
         'base',
         'delta-2026-10-31',
       ]);
-      expect(report.checks).toHaveLength(9);
+      expect(report.checks).toHaveLength(12);
       expect(report.checks.at(-1)).toEqual({
         name: 'Loading everything a second time changes nothing',
         ok: true,
@@ -438,16 +456,16 @@ describe('verifying an export', () => {
       expect(lines[0]).toBe(`Verifying the export in ${files.dir}`);
       expect(lines).toContain('Batch base');
       expect(lines).toContain(
-        '  land     files 5, rows 16, filesAlreadyLanded 0',
+        '  land     files 5, rows 17, filesAlreadyLanded 0',
       );
       expect(lines.filter((line) => line.startsWith('  PASS  '))).toHaveLength(
-        9,
+        12,
       );
       expect(lines).toContain('  PASS  Every journal entry balances');
       expect(lines).toContain(
-        '        2 entries; debits 1,404.00, credits 1,404.00',
+        '        3 entries; debits 2,594.00, credits 2,594.00',
       );
-      expect(lines.at(-1)).toBe('Result: all 9 checks passed');
+      expect(lines.at(-1)).toBe('Result: all 12 checks passed');
     });
 
     it('prints the failure and returns 1', async () => {

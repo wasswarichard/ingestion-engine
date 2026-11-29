@@ -72,15 +72,25 @@ describe('migrations on a real database', () => {
     await migrateUp(db.sequelize);
     const migrator = createMigrator(db.sequelize);
 
-    // The journal migration created four tables; reverting it leaves the
-    // rest.
+    // The bank migration created two tables and widened two others.
     await migrator.down();
     const journalTables = [
+      'bank_transaction',
+      'payment_match',
       'account_mapping',
       'journal_entry',
       'journal_line',
       'posting_hold',
     ];
+    expect(await tables()).toEqual(
+      ALL_TABLES.filter(
+        (table) => !['bank_transaction', 'payment_match'].includes(table),
+      ),
+    );
+
+    // The journal migration created four tables; reverting it leaves the
+    // rest.
+    await migrator.down();
     expect(await tables()).toEqual(
       ALL_TABLES.filter((table) => !journalTables.includes(table)),
     );

@@ -261,11 +261,11 @@ The books:
       export into a scratch database, then the invariants: every entry
       balances, rows add up per file, every valid version is booked or held,
       a second run changes nothing.
-- [ ] R2 (written 2026-11-29, in review; added at the owner's request while
+- [x] R2 (107c1cc, pull request 13 merged 2026-11-29; added at the owner's request while
       B7 was in progress, which was set aside for it) Rename the four
       migrations merged as `001` to `004` to timestamp names. No change to
       what they do.
-- [ ] B7 Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
+- [ ] B7 (written 2026-11-29, in review) Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
       and T5 as proposals; bank total invariant; open items equal 1200 and
       3300.
 - [ ] B8 Decisions: the queue, evidence, preview, apply in one transaction

@@ -30,7 +30,7 @@ import type { StageCounts } from './stage.js';
 // file gets an outcome; findings are stored as issues. Idempotent: rows
 // with an outcome are not looked at again.
 
-interface Loader<T> {
+export interface Loader<T> {
   kind: SourceFileKind;
   validate(fields: Record<string, unknown>): Validated<T>;
   // Two rows with the same key are the same account, partner or rate.
@@ -45,12 +45,12 @@ interface Loader<T> {
 }
 
 // Content as text, to tell a repeat from a contradiction.
-interface Known {
+export interface Known {
   rawRecordId: string;
   content: string;
 }
 
-interface Counts {
+export interface LoadCounts {
   rows: number;
   loaded: number;
   duplicates: number;
@@ -60,7 +60,7 @@ interface Counts {
 
 // Each record type lists its fields in a fixed order, so equal records
 // give equal text.
-function contentOf(value: object): string {
+export function contentOf(value: object): string {
   return JSON.stringify(value);
 }
 
@@ -152,13 +152,13 @@ const partnerLoader: Loader<PartnerRecord> = {
     Partner.create({ ...partner, tenantId, rawRecordId }, { transaction }),
 };
 
-async function loadKind<T extends object>(
+export async function loadKind<T extends object>(
   sequelize: Sequelize,
   loader: Loader<T>,
   tenantId: string,
   transaction: Transaction,
-): Promise<Counts> {
-  const counts: Counts = {
+): Promise<LoadCounts> {
+  const counts: LoadCounts = {
     rows: 0,
     loaded: 0,
     duplicates: 0,

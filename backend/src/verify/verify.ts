@@ -5,6 +5,7 @@ import { planExport } from '../core/files/export-files.js';
 import { migrateUp } from '../db/migrate.js';
 import { sequelizeOptions } from '../db/sequelize.options.js';
 import { ensureTenant } from '../db/tenant.js';
+import { matchBank } from '../pipeline/bank.js';
 import { loadInvoices } from '../pipeline/invoices.js';
 import { landBatch } from '../pipeline/land.js';
 import { loadMasterData } from '../pipeline/master-data.js';
@@ -25,9 +26,8 @@ export interface VerifyReport {
   ok: boolean;
 }
 
-// Loads an export into a database of its own, created for this run and
-// dropped afterwards, and checks that the books reconcile. It never
-// touches the application's database.
+// Uses a database of its own, created for this run and dropped afterwards.
+// It never touches the application's database.
 export async function verifyExport(
   serverUrl: string,
   exportDir: string,
@@ -80,8 +80,8 @@ async function verifyIn(
 
   const checks = await runChecks(sequelize);
 
-  // Every stage again, directly, without the "already done" shortcut of a
-  // recorded stage: the stages themselves must find nothing left to do.
+  // Directly, without the "already done" shortcut of a recorded stage: the
+  // stages themselves must find nothing left to do.
   const before = await snapshot(sequelize);
   for (const batch of batchNames) {
     const run = await findOrCreateRun(sequelize, tenantId, batch);
@@ -89,6 +89,7 @@ async function verifyIn(
     await loadMasterData(sequelize, tenantId);
     await loadInvoices(sequelize, tenantId);
     await postInvoices(sequelize, tenantId);
+    await matchBank(sequelize, tenantId);
   }
   const after = await snapshot(sequelize);
   checks.push(compareSnapshots(before, after));

@@ -2,7 +2,7 @@ import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 
 // Builds, with plain SQL, one complete chain of records for a tenant: a
 // run, a file, source rows, a partner, two accounts, an invoice with one
-// version, and a balanced journal entry. Tests of what the database itself
+// version, a balanced journal entry, and a bank transaction. Tests of what the database itself
 // refuses start from this, without going through the pipeline.
 
 export type RecordIds = Record<
@@ -15,7 +15,8 @@ export type RecordIds = Record<
   | 'revenue'
   | 'invoice'
   | 'version'
-  | 'entry',
+  | 'entry'
+  | 'bankTx',
   string
 >;
 
@@ -94,7 +95,16 @@ export async function buildRecords(
      VALUES ($1, $2, 1, $3, 100, 0), ($1, $2, 2, $4, 0, 100)`,
     { bind: [tenantId, entry, receivables, revenue], transaction },
   );
+  const bankTx = await insert(
+    `INSERT INTO bank_transaction
+       (tenant_id, tx_id, booking_date, value_date, amount_cents, currency,
+        raw_record_id)
+     VALUES ($1, 'TX1', '2026-04-01', '2026-04-01', 100, 'EUR', $2)
+     RETURNING id`,
+    [tenantId, await rawRecord()],
+  );
   return {
+    bankTx,
     run,
     file,
     raw,
