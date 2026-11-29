@@ -635,3 +635,86 @@ view `invoice_current` returns those. It is created with
   nothing.
 - **Rejected:** an `is_current` flag (an update on a row that must never be
   updated).
+
+## D50 — A reference between two tenant tables includes the tenant (2026-11-29)
+
+Every foreign key to a table that has a `tenant_id` gets a second key over
+`(tenant_id, column)`. A migration added it to the 13 references of the
+earlier migrations; every later migration adds it for its own tables.
+
+- **Reason:** row-level security checks the row that is written. It does not
+  check what that row points to, and a plain foreign key is satisfied by any
+  existing row. A second tenant could store a journal entry that pointed at
+  the first tenant's invoice and accounts. It could not read them, but one
+  customer's books must not be able to refer to another's at all.
+- **How it was found:** by trying the journal's rules as a second tenant
+  before review; one attempt that should have failed was allowed.
+- **Kept honest by a test** that reads every single-column foreign key from
+  the catalogue and fails when one has no same-tenant twin.
+- **Rejected:** trusting that ids are unguessable.
+
+## D51 — The journal's invariants are the database's (2026-11-29)
+
+Three rules are enforced by triggers and keys, not by application code: an
+entry's debits equal its credits (checked at commit, at least two lines);
+an entry or line cannot be updated; an idempotency key is unique.
+
+- **Reason:** these are the properties the finance lead and the tax advisor
+  rely on. Code that enforces them can have a bug or be bypassed by the next
+  feature; a constraint cannot.
+- **Rejected:** checking the balance in the service that books (the check
+  would be one of several places that write lines).
+
+## D52 — What waits is recorded as a hold (2026-11-29)
+
+An invoice version that cannot be booked without a decision gets a row in
+`posting_hold` with a reason. When it is booked, or replaced by a
+correction, the hold is released (a timestamp), not deleted.
+
+- **Reason:** D22 says such items wait visibly. The overview needs to count
+  them by reason, and the history of what waited for what is itself
+  evidence.
+- **On the real export:** 160 of 1,770 invoices wait: 136 for an expense
+  account and 24 for the one-cent decision. Everything else is booked.
+- **Rejected:** working out the reason again in every report (the rule
+  would exist twice, in TypeScript and in SQL).
+
+## D53 — A reversal carries the date and lines of the entry it cancels (2026-11-29)
+
+When a version is replaced, its entry is reversed by a new entry with the
+same date, the same lines with the sides exchanged, and the same exchange
+rate where there was one. The correction is then booked like any version.
+
+- **Reason:** the two cancel exactly, in the same period, to the cent. The
+  old figure, its reversal and the new figure are all visible.
+- **Rejected:** dating the reversal on the day of the correction (the export
+  does not say when a correction was made).
+
+## D54 — In a foreign currency, net is what remains (2026-11-29)
+
+Gross and VAT are converted to EUR; net is gross minus VAT.
+
+- **Reason:** converting three amounts separately can round each one up and
+  leave the entry a cent out of balance. Deriving one of them guarantees it
+  balances. Net is the derived one because gross is what the customer owes
+  and VAT is what is owed to the tax office.
+
+## D55 — Migrations are named by the time they were written (2026-11-29)
+
+`YYYYMMDDHHMMSS-what-it-does.ts`, as Sequelize's own tool names them. The
+first four keep the names `001` to `004` they were merged under.
+
+- **Reason:** a timestamp orders migrations written on different branches
+  without anyone having to agree on the next number.
+- **Why the first four are not renamed:** the name is what a database
+  records as applied. Renaming a merged migration would make every existing
+  database try to apply it again.
+
+## D56 — Comments say why, and only where the code cannot (2026-11-29)
+
+A comment stays when it states a rule, a trap or a decision; it goes when
+it restates the code. No long header at the top of a file.
+
+- **Reason:** the reasoning already lives in this log. Repeating it above
+  every function made the code longer to read without saying more, and a
+  comment that paraphrases code goes stale the first time the code changes.

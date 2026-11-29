@@ -241,14 +241,24 @@ Foundation:
 - [x] B4 (68a5a66, pull request 8 merged 2026-11-29) Validate and load master data: partners, accounts, rates; issue
       codes; duplicate-partner proposal; row states and the count
       invariant.
-- [ ] B5 (written 2026-11-29, in review) Invoices and versions: parse, validate (arithmetic, dates, sign,
+- [x] B5 (8f3c7b0, pull request 9 merged 2026-11-29) Invoices and versions: parse, validate (arithmetic, dates, sign,
       partner), duplicates, corrected pairs, the delta as a second run.
 
 The books:
 
-- [ ] B6 Journal and posting rules: migration with the balance constraint;
+- [ ] B6 (written 2026-11-29, in review; `verify` moved out to V1 below, to
+      keep this pull request to the journal itself; it also carries the
+      migration that keeps every reference within one tenant, found while
+      trying the journal's rules) Journal and posting rules: migration with the balance constraint;
       outgoing, incoming, credit notes, USD; lineage columns; reversal on a
       superseding version; `verify` (balance, counts, re-run).
+- [ ] R1 Trim comments in the merged code (added 2026-11-29 at the owner's
+      request): keep a comment only when it says why; no behaviour change,
+      all gates unchanged. Its own pull request, directly after B6.
+- [ ] V1 `npm run verify` (moved out of B6): the pipeline on the real
+      export into a scratch database, then the invariants: every entry
+      balances, rows add up per file, every valid version is booked or held,
+      a second run changes nothing.
 - [ ] B7 Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
       and T5 as proposals; bank total invariant; open items equal 1200 and
       3300.

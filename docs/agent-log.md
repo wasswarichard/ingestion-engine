@@ -315,3 +315,38 @@ are corrected.
   until now lived only in currency conversion. The agent did not write a
   second rounding; it extracted the one function and put both callers on
   it, so the rule "a half goes away from zero" exists once.
+
+### 15. The journal: an isolation gap found by trying to break it (2026-11-29)
+
+- **A gap in tenant isolation, in merged code.** Before showing me the
+  journal migration the agent tried its rules as a second tenant. Booking
+  an entry "for another tenant" was allowed: the entry carried the second
+  tenant's id, so row-level security accepted it, while its foreign keys
+  pointed at the first tenant's invoice and accounts. The same was true of
+  every table merged so far. The agent stopped, wrote a migration that adds
+  the tenant to all 13 existing references, applied the same to the journal
+  tables, and tried all 21 references again: each refused. It then made the
+  attempt list a permanent test, with one more that compares the list to
+  the database catalogue, so a future table cannot repeat the mistake.
+  I had approved four migrations with this gap in them. Reading them did
+  not find it; attacking them did.
+- **I redirected the agent twice during this increment.** Migration names:
+  I asked for timestamps. The agent renamed the two unmerged migrations and
+  did not rename the four merged ones, because the name is what an existing
+  database has recorded; it asked me instead. Comments: I asked for fewer.
+  The agent had been writing a paragraph above most functions, following
+  its own earlier rule that reasoning belongs in comments. The rule in
+  `CLAUDE.md` is now the opposite: a comment only where the code cannot
+  say why.
+- **An ambiguous instruction, asked about before acting.** I wrote "remove
+  unnecessary commits" and meant comments. One reading would have rewritten
+  pushed history, which the rules forbid. The agent asked which I meant and
+  changed nothing until I answered.
+- **Scope cut to keep the pull request reviewable.** `npm run verify` was
+  planned for this increment. The agent moved it to its own increment and
+  said so in the plan, since this one already carried an unplanned
+  migration.
+- **Checked on the real export, counts only.** 1,610 of 1,770 invoices
+  booked and 160 held (136 without an expense account, 24 with the cent);
+  total debits equal total credits; the second export produced 5 reversals
+  and 85 bookings; a second run of either booked nothing.

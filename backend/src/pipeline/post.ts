@@ -1,0 +1,323 @@
+import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
+import { cents, type RateE4 } from '../core/money.js';
+import type { IsoDate } from '../core/parse/date.js';
+import {
+  planInvoicePosting,
+  type PlannedLine,
+  type PostingContext,
+} from '../core/posting/invoice.js';
+import { BUILT_IN_MAPPINGS } from '../core/posting/mappings.js';
+import { rateLookup } from '../core/posting/rates.js';
+import type {
+  InvoiceDirection,
+  InvoiceKind,
+} from '../core/validate/invoice.js';
+import {
+  Account,
+  FxRate,
+  JournalEntry,
+  JournalLine,
+} from '../db/models/index.js';
+import { withTenant } from '../db/tenant.js';
+import type { StageCounts } from './stage.js';
+
+// Stage 4: book valid invoice versions, record a hold where no rule can
+// decide, and reverse the entry of a replaced version. Idempotent: an
+// entry's key is unique and only unbooked versions are looked at.
+
+interface VersionToPost {
+  version_id: string;
+  invoice_id: string;
+  partner_id: string;
+  direction: InvoiceDirection;
+  kind: InvoiceKind;
+  vat_rate: number;
+  net_cents: string;
+  vat_cents: string;
+  gross_cents: string;
+  currency: string;
+  invoice_date: IsoDate;
+  description: string | null;
+  partner_country: string | null;
+}
+
+interface EntryToReverse {
+  entry_id: string;
+  entry_date: string;
+  invoice_version_id: string;
+}
+
+// An existing mapping (built in or decided) is never overwritten.
+async function seedBuiltInMappings(
+  sequelize: Sequelize,
+  tenantId: string,
+  accountIdByNumber: Map<string, string>,
+  transaction: Transaction,
+): Promise<void> {
+  for (const [description, accountNumber] of Object.entries(
+    BUILT_IN_MAPPINGS,
+  )) {
+    const accountId = accountIdByNumber.get(accountNumber);
+    if (accountId === undefined) {
+      continue;
+    }
+    await sequelize.query(
+      `INSERT INTO account_mapping (tenant_id, description, account_id, source)
+       VALUES ($1, $2, $3, 'built_in')
+       ON CONFLICT (tenant_id, description) DO NOTHING`,
+      { bind: [tenantId, description, accountId], transaction },
+    );
+  }
+}
+
+async function loadContext(
+  sequelize: Sequelize,
+  accountIdByNumber: Map<string, string>,
+  transaction: Transaction,
+): Promise<PostingContext> {
+  const mappings = await sequelize.query<{
+    description: string;
+    number: string;
+  }>(
+    `SELECT m.description, a.number
+     FROM account_mapping m JOIN account a ON a.id = m.account_id`,
+    { type: QueryTypes.SELECT, transaction },
+  );
+  const accountByDescription = new Map(
+    mappings.map((mapping) => [mapping.description, mapping.number]),
+  );
+  const rates = await FxRate.findAll({ transaction });
+  const rateFor = rateLookup(
+    rates.map((rate) => ({
+      rateDate: rate.rateDate as IsoDate,
+      currency: rate.currency,
+      rate: rate.rateE4 as RateE4,
+    })),
+  );
+  return {
+    expenseAccountFor: (description) => accountByDescription.get(description),
+    rateFor,
+    accountExists: (account) => accountIdByNumber.has(account),
+  };
+}
+
+// Same lines, sides exchanged, same date: the two cancel exactly.
+async function reverseEntry(
+  tenantId: string,
+  entry: EntryToReverse,
+  transaction: Transaction,
+): Promise<void> {
+  const reversal = await JournalEntry.create(
+    {
+      tenantId,
+      entryDate: entry.entry_date,
+      ruleId: 'REVERSAL',
+      invoiceVersionId: entry.invoice_version_id,
+      reversesId: entry.entry_id,
+      idempotencyKey: `reversal:${entry.entry_id}`,
+    },
+    { transaction },
+  );
+  const lines = await JournalLine.findAll({
+    where: { entryId: entry.entry_id },
+    order: [['lineNo', 'ASC']],
+    transaction,
+  });
+  await JournalLine.bulkCreate(
+    lines.map((line) => ({
+      tenantId,
+      entryId: reversal.id,
+      lineNo: line.lineNo,
+      accountId: line.accountId,
+      debitCents: line.creditCents,
+      creditCents: line.debitCents,
+      originalCurrency: line.originalCurrency,
+      originalCents: line.originalCents,
+      fxRateE4: line.fxRateE4,
+      fxRateDate: line.fxRateDate,
+      partnerId: line.partnerId,
+      invoiceId: line.invoiceId,
+    })),
+    { transaction },
+  );
+}
+
+async function bookEntry(
+  tenantId: string,
+  version: VersionToPost,
+  ruleId: string,
+  lines: PlannedLine[],
+  accountIdByNumber: Map<string, string>,
+  transaction: Transaction,
+): Promise<void> {
+  const entry = await JournalEntry.create(
+    {
+      tenantId,
+      entryDate: version.invoice_date,
+      ruleId,
+      invoiceVersionId: version.version_id,
+      reversesId: null,
+      idempotencyKey: `invoice-version:${version.version_id}`,
+    },
+    { transaction },
+  );
+  await JournalLine.bulkCreate(
+    lines.map((line, index) => ({
+      tenantId,
+      entryId: entry.id,
+      lineNo: index + 1,
+      accountId: accountIdByNumber.get(line.account) as string,
+      debitCents: line.side === 'debit' ? String(line.cents) : '0',
+      creditCents: line.side === 'credit' ? String(line.cents) : '0',
+      originalCurrency: line.original?.currency ?? null,
+      originalCents:
+        line.original === null ? null : String(line.original.cents),
+      fxRateE4: line.original?.rate.rate ?? null,
+      fxRateDate: line.original?.rate.rateDate ?? null,
+      partnerId: line.openItem ? version.partner_id : null,
+      invoiceId: line.openItem ? version.invoice_id : null,
+    })),
+    { transaction },
+  );
+}
+
+// With `except`, the hold with that reason stays open.
+function releaseHolds(
+  sequelize: Sequelize,
+  versionId: string,
+  except: string | null,
+  transaction: Transaction,
+): Promise<unknown> {
+  return sequelize.query(
+    `UPDATE posting_hold SET released_at = now()
+     WHERE invoice_version_id = $1 AND released_at IS NULL
+       AND ($2::text IS NULL OR reason <> $2)`,
+    { bind: [versionId, except], transaction },
+  );
+}
+
+export async function postInvoices(
+  sequelize: Sequelize,
+  tenantId: string,
+): Promise<StageCounts> {
+  return withTenant(sequelize, tenantId, async (transaction) => {
+    const counts: StageCounts = { posted: 0, reversed: 0, held: 0, nothing: 0 };
+
+    const accounts = await Account.findAll({ transaction });
+    const accountIdByNumber = new Map(
+      accounts.map((account) => [account.number, account.id]),
+    );
+    await seedBuiltInMappings(
+      sequelize,
+      tenantId,
+      accountIdByNumber,
+      transaction,
+    );
+    const context = await loadContext(
+      sequelize,
+      accountIdByNumber,
+      transaction,
+    );
+
+    const replaced = await sequelize.query<EntryToReverse>(
+      `SELECT e.id AS entry_id, e.entry_date, e.invoice_version_id
+       FROM journal_entry e
+       WHERE e.reverses_id IS NULL
+         AND EXISTS (SELECT 1 FROM invoice_version newer
+                     WHERE newer.supersedes_id = e.invoice_version_id)
+         AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                         WHERE r.reverses_id = e.id)
+       ORDER BY e.created_at, e.id`,
+      { type: QueryTypes.SELECT, transaction },
+    );
+    for (const entry of replaced) {
+      await reverseEntry(tenantId, entry, transaction);
+      counts.reversed += 1;
+    }
+    // A replaced version no longer waits for anything.
+    await sequelize.query(
+      `UPDATE posting_hold SET released_at = now()
+       WHERE released_at IS NULL
+         AND EXISTS (SELECT 1 FROM invoice_version newer
+                     WHERE newer.supersedes_id = posting_hold.invoice_version_id)`,
+      { transaction },
+    );
+
+    const versions = await sequelize.query<VersionToPost>(
+      `SELECT c.id AS version_id, c.invoice_id, i.partner_id, i.direction,
+              c.kind, c.vat_rate, c.net_cents, c.vat_cents, c.gross_cents,
+              c.currency, c.invoice_date, c.description,
+              p.country AS partner_country
+       FROM invoice_current c
+       JOIN invoice i ON i.id = c.invoice_id
+       JOIN partner p ON p.id = i.partner_id
+       WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
+                         WHERE e.invoice_version_id = c.id
+                           AND e.reverses_id IS NULL)
+       ORDER BY i.invoice_no`,
+      { type: QueryTypes.SELECT, transaction },
+    );
+    for (const version of versions) {
+      const plan = planInvoicePosting(
+        {
+          direction: version.direction,
+          kind: version.kind,
+          vatRate: version.vat_rate,
+          net: cents(Number(version.net_cents)),
+          vat: cents(Number(version.vat_cents)),
+          gross: cents(Number(version.gross_cents)),
+          currency: version.currency,
+          invoiceDate: version.invoice_date,
+          description: version.description,
+          partnerCountry: version.partner_country,
+        },
+        context,
+      );
+
+      if (plan.kind === 'nothing') {
+        counts.nothing += 1;
+        continue;
+      }
+      if (plan.kind === 'hold') {
+        await releaseHolds(
+          sequelize,
+          version.version_id,
+          plan.reason,
+          transaction,
+        );
+        // Reopened if it had been released.
+        await sequelize.query(
+          `INSERT INTO posting_hold
+             (tenant_id, invoice_version_id, reason, detail)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (invoice_version_id, reason)
+           DO UPDATE SET released_at = NULL`,
+          {
+            bind: [
+              tenantId,
+              version.version_id,
+              plan.reason,
+              JSON.stringify(plan.detail),
+            ],
+            transaction,
+          },
+        );
+        counts.held += 1;
+        const key = `held_${plan.reason}`;
+        counts[key] = (counts[key] ?? 0) + 1;
+        continue;
+      }
+      await bookEntry(
+        tenantId,
+        version,
+        plan.ruleId,
+        plan.lines,
+        accountIdByNumber,
+        transaction,
+      );
+      await releaseHolds(sequelize, version.version_id, null, transaction);
+      counts.posted += 1;
+    }
+    return counts;
+  });
+}
