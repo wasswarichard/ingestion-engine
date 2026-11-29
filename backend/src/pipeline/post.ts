@@ -43,10 +43,12 @@ interface VersionToPost {
   bookings: number;
 }
 
+// About an invoice version or a bank transaction: one of the two is null.
 export interface EntryToReverse {
   entry_id: string;
   entry_date: string;
-  invoice_version_id: string;
+  invoice_version_id: string | null;
+  bank_transaction_id: string | null;
 }
 
 // An existing mapping (built in or decided) is never overwritten.
@@ -121,7 +123,7 @@ export async function reverseEntry(
       entryDate: entry.entry_date,
       ruleId: 'REVERSAL',
       invoiceVersionId: entry.invoice_version_id,
-      bankTransactionId: null,
+      bankTransactionId: entry.bank_transaction_id,
       reversesId: entry.entry_id,
       idempotencyKey: `reversal:${entry.entry_id}`,
     },
@@ -237,7 +239,8 @@ export async function postInvoicesIn(
   const context = await loadContext(sequelize, accountIdByNumber, transaction);
 
   const replaced = await sequelize.query<EntryToReverse>(
-    `SELECT e.id AS entry_id, e.entry_date, e.invoice_version_id
+    `SELECT e.id AS entry_id, e.entry_date, e.invoice_version_id,
+              e.bank_transaction_id
        FROM journal_entry e
        WHERE e.reverses_id IS NULL
          AND EXISTS (SELECT 1 FROM invoice_version newer
@@ -264,7 +267,10 @@ export async function postInvoicesIn(
     `SELECT c.id AS version_id, c.invoice_id, i.partner_id, i.direction,
               c.kind, c.vat_rate, c.net_cents, c.vat_cents, c.gross_cents,
               c.currency, c.invoice_date, c.description,
-              p.country AS partner_country,
+              coalesce(p.country,
+                (SELECT d.choice->>'country' FROM decision d
+                 WHERE d.subject_key = 'partner_country:' || p.partner_no
+                   AND d.status = 'decided')) AS partner_country,
               (SELECT count(*) FROM journal_entry b
                WHERE b.invoice_version_id = c.id
                  AND b.reverses_id IS NULL)::int AS bookings

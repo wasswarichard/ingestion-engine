@@ -220,6 +220,7 @@ describe('decisions', () => {
         invoicesBooked: 2,
         invoicesReversed: 0,
         paymentsBooked: 1,
+        paymentsReversed: 0,
         accounts: [
           // Input VAT of both invoices: 57.00 and 19.00.
           { account: '1406', name: 'Vorsteuer 19', before: 950, after: 8550 },
@@ -449,6 +450,7 @@ describe('decisions', () => {
         invoicesBooked: 2,
         invoicesReversed: 2,
         paymentsBooked: 0,
+        paymentsReversed: 0,
         // Only the two expense accounts move, by the same amount.
         accounts: [
           {

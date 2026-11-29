@@ -479,3 +479,38 @@ will not be later.
 - **Two of the agent's own new tests contained leftovers** (an unused
   helper, a statement whose error was swallowed). It removed them before
   running, unprompted, after rereading what it had just written.
+
+### 21. Decisions, second half (B8b, 2026-11-29)
+
+- **No migration was needed, and the agent checked before saying so.**
+  The plan's design named a table per kind of answer. Reading the schema
+  showed the decision row already holds every answer, the journal line
+  already holds an original amount and rate, and `merged_into_id` already
+  exists. Five kinds of decision were added without a schema change.
+- **Predicted, then measured.** From the data findings: 47 decisions (5,
+  1, 1, 33, 1, 4, 1, 1), a partner proposed for 15 of the 33, 38 dollar
+  payments. The trial on the real export gave exactly these. After every
+  decision that has a proposal or a default, nothing waits but the 18
+  payments nobody can place without the finance lead.
+- **A fault the agent found in its own design before any test ran.** The
+  first version of "move the exchange-rate difference to another account"
+  selected payments by "has a line on the old account". If that account
+  were 6855, every bank charge would have been reversed too. It now
+  selects the difference line itself, and a test books a charge on the
+  same account and shows it untouched.
+- **A scripted edit corrupted a test file.** A replacement written with
+  placeholder bytes put control characters into one line of
+  `bank.e2e-spec.ts`. The formatter refused the file, which is how it was
+  noticed; the agent restored the line from the diff against Git and
+  checked the file for further such bytes.
+- **Hand-calculated expectations held.** The 26 database tests for the new
+  kinds were written with every amount worked out on paper (1,487.50
+  dollars at 1.25 and at 1.19) and passed on the first complete run. The
+  one failure before that was the fixture, not the code.
+- **That fixture failure is a finding, left for its own increment.** A
+  bank statement written on a single line makes landing fail with a
+  database error, because a row is identified by its line. The real export
+  is not affected. It is noted in `plan.md` under B9 (failures a person can
+  read), not fixed here.
+- **Not verified:** the EUR amounts of dollar payments against what the
+  bank actually credited. The export does not contain it (D67).

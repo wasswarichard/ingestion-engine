@@ -111,7 +111,9 @@ const CHECKS: Check[] = [
     sql: `
       WITH state AS (
         SELECT (SELECT count(*) FROM journal_entry e
-                WHERE e.bank_transaction_id = t.id) AS entries,
+                WHERE e.bank_transaction_id = t.id AND e.reverses_id IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                                  WHERE r.reverses_id = e.id)) AS entries,
                EXISTS (SELECT 1 FROM posting_hold h
                        WHERE h.bank_transaction_id = t.id
                          AND h.released_at IS NULL) AS held
@@ -124,14 +126,23 @@ const CHECKS: Check[] = [
       FROM state`,
   },
   {
-    // What is not booked waits; it is shown per currency.
+    // What is not booked waits; it is shown per currency. A payment in a
+    // foreign currency counts at the rate of its booking date, worked out
+    // here again from the rate table.
     name: 'The bank account in the books agrees with the statement',
     sql: `
       WITH booked AS (
-        SELECT coalesce(sum(t.amount_cents), 0) AS total
+        SELECT coalesce(sum(CASE WHEN t.currency = 'EUR' THEN t.amount_cents
+                 ELSE sign(t.amount_cents) * round(abs(t.amount_cents) * 10000.0 / (
+                   SELECT f.rate_e4 FROM fx_rate f
+                   WHERE f.tenant_id = t.tenant_id AND f.currency = t.currency
+                     AND f.rate_date <= t.booking_date
+                   ORDER BY f.rate_date DESC LIMIT 1)) END), 0) AS total
         FROM bank_transaction t
         WHERE EXISTS (SELECT 1 FROM journal_entry e
-                      WHERE e.bank_transaction_id = t.id)),
+                      WHERE e.bank_transaction_id = t.id AND e.reverses_id IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                                        WHERE r.reverses_id = e.id))),
       ledger AS (
         SELECT coalesce(sum(l.debit_cents) - sum(l.credit_cents), 0) AS balance
         FROM journal_line l JOIN account a ON a.id = l.account_id
@@ -142,7 +153,9 @@ const CHECKS: Check[] = [
         FROM (SELECT t.currency, sum(t.amount_cents) AS total
               FROM bank_transaction t
               WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
-                                WHERE e.bank_transaction_id = t.id)
+                      WHERE e.bank_transaction_id = t.id AND e.reverses_id IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                                        WHERE r.reverses_id = e.id))
               GROUP BY t.currency) per_currency)
       SELECT (CASE WHEN booked.total <> ledger.balance THEN 1 ELSE 0 END)::int AS violations,
              'booked ' || to_char(booked.total / 100.0, ${AMOUNT})
@@ -162,33 +175,70 @@ const CHECKS: Check[] = [
       CROSS JOIN LATERAL (SELECT count(*) AS n, sum(m.amount_cents) AS total
                           FROM payment_match m
                           WHERE m.bank_transaction_id = t.id) matched
-      CROSS JOIN LATERAL (SELECT sum(l.debit_cents + l.credit_cents) AS total
+      CROSS JOIN LATERAL (SELECT sum(coalesce(l.original_cents,
+                                              l.debit_cents + l.credit_cents)) AS total
                           FROM journal_entry e
                           JOIN journal_line l ON l.entry_id = e.id
                           JOIN account a ON a.id = l.account_id
                           WHERE e.bank_transaction_id = t.id
+                            AND e.reverses_id IS NULL
+                            AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                                            WHERE r.reverses_id = e.id)
                             AND a.number = '1800') bank
       WHERE matched.n > 0`,
   },
   {
-    // What waits for an account or for the cent must be in front of the
-    // finance lead as a question.
+    // In a foreign currency, the EUR value of an invoice and of its payment
+    // differ; the difference must be booked, not left on the invoice.
+    name: 'An invoice paid in full has nothing left open in the books',
+    sql: `
+      SELECT count(*) FILTER (WHERE ledger.balance <> 0)::int AS violations,
+             count(*) || ' invoices paid in full' AS detail
+      FROM invoice_current c
+      JOIN invoice i ON i.id = c.invoice_id
+      CROSS JOIN LATERAL (SELECT coalesce(sum(m.amount_cents), 0) AS cents
+                          FROM payment_match m
+                          WHERE m.invoice_id = i.id) paid
+      CROSS JOIN LATERAL (SELECT coalesce(sum(l.debit_cents) - sum(l.credit_cents), 0) AS balance
+                          FROM journal_line l JOIN account a ON a.id = l.account_id
+                          WHERE l.invoice_id = i.id
+                            AND a.number IN ('1200', '3300')) ledger
+      WHERE c.gross_cents > 0 AND paid.cents = c.gross_cents`,
+  },
+  {
+    // What waits for an answer must be in front of the finance lead as a
+    // question.
     name: 'Everything that waits for a decision has one',
     sql: `
+      WITH waiting AS (
+        SELECT h.tenant_id, CASE h.reason
+                 WHEN 'gross_off_by_one_cent' THEN 'one_cent_difference'
+                 WHEN 'no_account_mapping' THEN 'expense_account:' || c.description
+                 ELSE 'partner_country:' || p.partner_no END AS subject_key
+        FROM posting_hold h
+        JOIN invoice_current c ON c.id = h.invoice_version_id
+        JOIN invoice i ON i.id = c.invoice_id
+        JOIN partner p ON p.id = i.partner_id
+        WHERE h.released_at IS NULL
+          AND (h.reason = 'gross_off_by_one_cent'
+               OR (h.reason = 'no_account_mapping' AND c.description IS NOT NULL)
+               OR (h.reason = 'zero_rate_needs_foreign_country' AND p.country IS NULL))
+        UNION ALL
+        SELECT h.tenant_id, CASE h.reason
+                 WHEN 'foreign_currency_payment' THEN 'fx_difference_account'
+                 ELSE 'payment:' || t.tx_id END
+        FROM posting_hold h
+        JOIN bank_transaction t ON t.id = h.bank_transaction_id
+        WHERE h.released_at IS NULL
+          AND h.reason IN ('foreign_currency_payment', 'no_invoice_reference'))
       SELECT count(*) FILTER (WHERE NOT EXISTS (
                SELECT 1 FROM decision d
-               WHERE d.tenant_id = h.tenant_id
-                 AND d.subject_key = CASE h.reason
-                 WHEN 'gross_off_by_one_cent' THEN 'one_cent_difference'
-                 ELSE 'expense_account:' || c.description END))::int AS violations,
-             count(*) || ' invoices wait; '
+               WHERE d.tenant_id = w.tenant_id
+                 AND d.subject_key = w.subject_key))::int AS violations,
+             count(*) || ' items wait; '
              || (SELECT count(*) FROM decision WHERE status = 'open') || ' decisions open, '
              || (SELECT count(*) FROM decision WHERE status = 'decided') || ' decided' AS detail
-      FROM posting_hold h
-      JOIN invoice_current c ON c.id = h.invoice_version_id
-      WHERE h.released_at IS NULL
-        AND (h.reason = 'gross_off_by_one_cent'
-             OR (h.reason = 'no_account_mapping' AND c.description IS NOT NULL))`,
+      FROM waiting w`,
   },
   {
     name: 'Every line on receivables or payables names its partner',

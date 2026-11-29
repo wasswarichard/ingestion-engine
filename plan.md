@@ -277,7 +277,7 @@ The books:
       that runs the same code and rolls back; an answer can be replaced by
       a later one, which reverses what the first booked and books it
       again, as the customer document promises.
-- [ ] B8b Decisions, second half: the exchange-rate account for the 38
+- [x] B8b Decisions, second half: the exchange-rate account for the 38
       dollar payments, the 33 payments that name no invoice, the
       overpayments and reduced invoices (acknowledged), the duplicate
       partner and the partner without a country.
@@ -292,6 +292,9 @@ The books:
       failure after the last attempt is recorded for the finance lead.
       Tests against real Redis and PostgreSQL: a retry after a failing
       stage, a kill between stages, two starts at once.
+      Also (found in B8b): a bank statement written on one line fails
+      landing with a database error, because a row is known by its line;
+      it must become a reason a person can read.
 - [ ] P1 Performance (added 2026-11-29, for the role's "diagnose expensive
       queries, processing bottlenecks"): the invoice and posting stages
       write row by row and take about 5 seconds each on the real export.

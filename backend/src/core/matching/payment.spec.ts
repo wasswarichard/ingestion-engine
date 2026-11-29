@@ -2,6 +2,7 @@ import { cents } from '../money.js';
 import {
   planPayment,
   type InvoiceToPay,
+  type MatchingAnswers,
   type PaymentToMatch,
 } from './payment.js';
 
@@ -35,10 +36,14 @@ const payment = (
   ...change,
 });
 
+// Nothing decided yet.
+const NO_ANSWERS: MatchingAnswers = { foreignCurrency: false, onAccount: null };
+
 const plan = (
   candidate: PaymentToMatch,
   invoices: Record<string, InvoiceToPay> = INVOICES,
-) => planPayment(candidate, (invoiceNo) => invoices[invoiceNo]);
+  answers: MatchingAnswers = NO_ANSWERS,
+) => planPayment(candidate, (invoiceNo) => invoices[invoiceNo], answers);
 
 describe('planPayment', () => {
   it('matches the exact amount to the one invoice named', () => {
@@ -242,5 +247,78 @@ describe('planPayment', () => {
       );
       expect(allocated + result.excess).toBe(Math.abs(amount));
     }
+  });
+
+  describe('once the finance lead has answered', () => {
+    const usd = { 'RE-2026-00001': outgoing(108000, { currency: 'USD' }) };
+    const foreign: MatchingAnswers = { foreignCurrency: true, onAccount: null };
+
+    it('matches a payment in a foreign currency like any other', () => {
+      expect(
+        plan(
+          payment(108000, 'RE-2026-00001', { currency: 'USD' }),
+          usd,
+          foreign,
+        ),
+      ).toEqual({
+        kind: 'match',
+        ruleId: 'M-EXACT',
+        allocations: [{ invoiceNo: 'RE-2026-00001', cents: 108000 }],
+        excess: 0,
+      });
+    });
+
+    it('still refuses dollars for an invoice in EUR', () => {
+      expect(
+        plan(
+          payment(119000, 'RE-2026-00001', { currency: 'USD' }),
+          INVOICES,
+          foreign,
+        ),
+      ).toMatchObject({ kind: 'hold', reason: 'currency_differs' });
+    });
+
+    it.each([['customer'], ['supplier']] as const)(
+      'puts a payment without an invoice number on the account of the %s it was assigned to',
+      (partnerType) => {
+        expect(
+          plan(payment(65046, 'Rechnung'), INVOICES, {
+            foreignCurrency: false,
+            onAccount: partnerType,
+          }),
+        ).toEqual({ kind: 'on_account', partnerType });
+      },
+    );
+
+    it('still reads the invoice number of a payment that has one', () => {
+      expect(
+        plan(payment(119000, 'RE-2026-00001'), INVOICES, {
+          foreignCurrency: false,
+          onAccount: 'customer',
+        }),
+      ).toMatchObject({ kind: 'match', ruleId: 'M-EXACT' });
+    });
+
+    it('takes the bank’s charge for a charge, whatever was assigned', () => {
+      expect(
+        plan(
+          payment(-1074, 'Kontoführung', { counterpartyIban: null }),
+          INVOICES,
+          {
+            foreignCurrency: false,
+            onAccount: 'customer',
+          },
+        ),
+      ).toEqual({ kind: 'fee' });
+    });
+
+    it('keeps an assigned payment in a foreign currency waiting for that answer', () => {
+      expect(
+        plan(payment(65046, 'Rechnung', { currency: 'USD' }), INVOICES, {
+          foreignCurrency: false,
+          onAccount: 'customer',
+        }),
+      ).toMatchObject({ kind: 'hold', reason: 'foreign_currency_payment' });
+    });
   });
 });

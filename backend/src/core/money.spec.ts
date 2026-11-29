@@ -5,6 +5,7 @@ import {
   parsePercentage,
   parsePointAmount,
   parseRate,
+  shareOf,
   vatOn,
   type RateE4,
 } from './money.js';
@@ -256,5 +257,17 @@ describe('vatOn', () => {
     [791286, 19],
   ])('mirrors a credit note: -%i at %i percent', (net, rate) => {
     expect(vatOn(cents(-net), rate) + vatOn(cents(net), rate)).toBe(0);
+  });
+});
+
+describe('shareOf', () => {
+  it.each([
+    // Half of 1,000.00; a third of 100.00; a half cent, away from zero.
+    [100000, 54000, 108000, 50000],
+    [10000, 1, 3, 3333],
+    [1, 1, 2, 1],
+    [100000, 108000, 108000, 100000],
+  ])('of %i, %i of %i is %i', (amount, part, whole, expected) => {
+    expect(shareOf(cents(amount), cents(part), cents(whole))).toBe(expected);
   });
 });

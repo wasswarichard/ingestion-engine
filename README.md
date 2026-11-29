@@ -30,8 +30,7 @@ merged; this section is updated with each one.
 | Stage 3, invoices: validated, versioned, duplicates and corrections across both exports | done |
 | Stage 4, the journal: posting rules, holds for what needs a decision, reversals for corrections | done |
 | Stage 5, the bank statement: matching rules, payments and fees booked, holds for the rest | done |
-| Decisions: raised from what waits, previewed, applied, changed; expense accounts and the one-cent difference | done |
-| Decisions: exchange-rate account, payments without an invoice, overpayments, partners | planned (B8b) |
+| Decisions: raised from what waits, previewed, applied, changed; all eight kinds (expense accounts, the cent, exchange-rate differences, payments without an invoice, overpayments, reduced invoices, the duplicate partner, the missing country) | done |
 | Background jobs on a queue with retries and resume; reports, results | planned (B9, B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |
 

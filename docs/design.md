@@ -169,6 +169,8 @@ their chart.
 | `PAY-IN` | certain match, incoming payment | debit 1800; credit 1200 on the invoice |
 | `PAY-OUT` | certain match, outgoing payment | debit 3300 on the invoice; credit 1800 |
 | `PAY-OVER` | payment higher than the open amount | as `PAY-IN`, with the excess credited to 1200 on the partner without an invoice |
+| `PAY-ACCT` | a payment that names no invoice, assigned to a partner by a decision | bank against 1200 (customer) or 3300 (supplier) on the partner, without an invoice |
+| `…+FX` | any of the payment rules, in a foreign currency | the statement's amount at the rate of the booking date; the invoice is settled at its booked EUR amount (a part payment pro rata, the last one takes what is left); the difference goes to the account the finance lead chose |
 | `FEE` | the bank's own fees | debit 6855; credit 1800 |
 | `REVERSAL` | a version was superseded or a decision was changed | the original entry with sides swapped |
 
@@ -191,16 +193,21 @@ guess. It waits, visibly, and is booked when the decision is made:
 
 | Waiting | Unlocks | Decisions needed |
 | --- | --- | --- |
-| Supplier invoices whose description has no mapping | 141 invoices, then their payments | 5 |
-| Invoices where gross is a cent above net plus VAT | 28 rows | 1 |
+| Supplier invoices whose description has no mapping | 136 invoices, then their payments | 5 |
+| Invoices where gross is a cent away from net plus VAT | 24 invoices | 1 |
 | USD payments (the exchange-rate difference has no account) | 38 payments | 1 |
-| Payments that name no invoice | 33 payments | 33 |
+| Payments that name no invoice | 33 payments | 33, with a partner proposed for 15 |
+| Zero-rated invoices to a partner without a country | none in this export | 1 per partner |
 
 So a small number of decisions each unlock many bookings, and the finance
-lead sees the books fill in as they decide. Two kinds of decision do not
-block anything, because the facts are booked either way and only the
-follow-up is open: the 18 overpayments, and the 4 invoices that were
-reduced after they had been paid in full.
+lead sees the books fill in as they decide. Four kinds of decision block
+nothing, because the facts are booked either way and only the follow-up is
+open: the overpayments (one decision for all), each invoice that was
+reduced after it had been paid in full (4), the partner listed twice, and
+the country of the partner without one. Their answers are recorded for the
+reports; the last two also change how master data is read (which partner
+record stands for both; which country applies to a zero-rated invoice),
+without changing the partner rows as exported.
 
 Applying a decision is one transaction: store the answer (for a mapping,
 also the rule row, which names the decision), then run the Post, Match and
@@ -215,7 +222,10 @@ whose balance changes, before and after.
 An answer can be replaced. The new answer is stored beside the old one;
 the live bookings made under the old answer are reversed and booked again
 under the new one, in the same transaction. Payments already matched to
-those invoices stay where they are.
+those invoices stay where they are. A changed account for exchange-rate
+differences is the one case that does not go back through matching: each
+payment is reversed and booked again line for line, with only that account
+replaced, so what the payment paid cannot change.
 
 ## 6. Matching rules
 
