@@ -377,3 +377,61 @@ applied migrations, and later every run and stage write a line.
   already writes JSON, takes structured fields and masks keys, so a
   dependency would add nothing I need. Logging SQL in development: the
   habit ends up in a shared log sooner or later.
+
+## D32 — A value that does not fit its format is refused, not interpreted (2026-11-29)
+
+An amount is read only as German format with exactly two decimals
+(`7.912,86`), or for the bank file as point format with exactly two
+decimals. A date only as `DD.MM.YYYY` or `YYYY-MM-DD`, and only if that day
+exists. Everything else comes back as a named reason, never as a best
+guess and never as an exception.
+
+- **Reason:** `7.912` could be seven thousand or seven point nine. A parser
+  that picks one books a wrong number silently; one that refuses produces a
+  rejected row the finance lead can see. Run over the real export, every
+  value in every date, amount, rate and percentage column is accepted, so
+  strictness costs nothing here.
+- **Rejected:** a lenient number parser; JavaScript's own `Date` and
+  `parseFloat`, which accept almost anything.
+
+## D33 — Cents are a checked whole number; dates are text (2026-11-29)
+
+`Cents` is a JavaScript number that is only created through a function
+which refuses anything that is not an exact whole number. Dates are kept as
+ISO text and never become a `Date` object.
+
+- **Reason for cents as a number:** whole numbers are exact up to about 90
+  trillion euros, far beyond any amount here, and a number passes through
+  JSON and the user interface unchanged. The one calculation whose
+  intermediate result is larger (currency conversion) uses BigInt
+  internally.
+- **Reason for dates as text:** a date in the books has no time and no time
+  zone. A `Date` has both, and moves a date across midnight when the
+  machine's time zone differs. ISO text also sorts correctly as text.
+- **Rejected:** BigInt for every amount (it does not survive JSON, and
+  mixing it with numbers is an error at run time, not at compile time); a
+  decimal library (a dependency for something integers already do).
+
+## D34 — Conversion rounds a half away from zero, in one place (2026-11-29)
+
+`convertToEur` is the only function that rounds. It rounds to the nearest
+cent, and exactly half a cent goes away from zero.
+
+- **Reason:** a credit note is the negative of an invoice. Rounding a half
+  "up" would send 0.5 to 1 and -0.5 to 0, and the two would no longer
+  cancel. Away from zero, they always do; a test proves it.
+- **Rejected:** banker's rounding (harder to explain to a finance lead,
+  and not what they expect on an invoice).
+
+## D35 — The CSV parser is a library; line numbers are counted by us (2026-11-29)
+
+`csv-parse` splits the text into records and returns each with its original
+text. The line a record starts on is counted from those original texts.
+
+- **Reason for the library:** quoted separators, doubled quotes and line
+  breaks inside a value are where a hand-written `split` goes wrong, and
+  real exports contain them.
+- **Reason for our own counting:** the library's own line counter gave a
+  wrong number after a value that spans two lines with Windows line
+  endings. Traceability to `file:line` is a guarantee of this system, so it
+  rests on code that is tested here.

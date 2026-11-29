@@ -281,7 +281,9 @@ Do not ask; apply the rule.
   returns `BIGINT` as a string: the model layer converts it, nothing else
   does). Never a float,
   never `parseFloat`, never `toFixed` for arithmetic. FX rates are integers
-  scaled by 10,000. Rounding is half-up, in one function.
+  scaled by 10,000. Rounding happens in one function (`convertToEur`): to
+  the nearest cent, a half away from zero, so a credit note mirrors its
+  invoice. Dates are ISO text (`2026-03-17`), never a JavaScript `Date`.
 - **The source is evidence and is never changed.** Every file is registered
   with its SHA-256; every row is stored raw with file and line number before
   anything parses it. Parsed values live beside the raw row, not instead of

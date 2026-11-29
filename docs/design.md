@@ -174,7 +174,8 @@ The rate decides the revenue account; the partner's country matters only at
 German VAT, posts without waiting for its master data to be completed.
 
 **US dollars.** An amount in USD becomes EUR cents as
-`round_half_up(usd_cents × 10,000 / rate)`, with the rate of the invoice
+`usd_cents × 10,000 / rate`, rounded to the nearest cent with a half going
+away from zero, with the rate of the invoice
 date for an invoice and of the booking date for a payment, falling back to
 the previous business day. Original amount, rate and rate date are stored
 on the line.
