@@ -107,21 +107,34 @@ export function parsePercentage(text: string): Parsed<number> {
   return ok(Number(trimmed));
 }
 
-// Converts an amount in a foreign currency to EUR cents.
-//
-// The rate says how many units of the foreign currency one euro buys, so
-// EUR = foreign / rate. This is the only place in the system where an
-// amount is rounded: to the nearest cent, a half going away from zero, so
-// that a credit note is the exact mirror image of its invoice.
+// Divides one whole number of cents by another quantity and rounds the
+// result to a whole number of cents. This is the only place in the system
+// where an amount is rounded: to the nearest cent, a half going away from
+// zero, so that a credit note is the exact mirror image of its invoice.
 //
 // The arithmetic is done on BigInt whole numbers: the intermediate product
-// has more digits than a JavaScript number holds exactly.
-export function convertToEur(amount: Cents, rate: RateE4): Cents {
+// can have more digits than a JavaScript number holds exactly.
+function divideRounded(
+  amount: Cents,
+  multiplier: number,
+  divisor: number,
+): Cents {
   const negative = amount < 0;
-  const magnitude = BigInt(Math.abs(amount)) * BigInt(RATE_SCALE);
-  const divisor = BigInt(rate);
+  const numerator = BigInt(Math.abs(amount)) * BigInt(multiplier);
+  const denominator = BigInt(divisor);
   // floor((2a + b) / 2b) is a / b rounded to the nearest whole number,
   // with a half rounded up.
-  const rounded = (2n * magnitude + divisor) / (2n * divisor);
+  const rounded = (2n * numerator + denominator) / (2n * denominator);
   return cents(Number(negative ? -rounded : rounded));
+}
+
+// Converts an amount in a foreign currency to EUR cents. The rate says how
+// many units of the foreign currency one euro buys, so EUR = foreign / rate.
+export function convertToEur(amount: Cents, rate: RateE4): Cents {
+  return divideRounded(amount, RATE_SCALE, rate);
+}
+
+// The VAT on a net amount at a whole percentage, to the cent.
+export function vatOn(net: Cents, ratePercent: number): Cents {
+  return divideRounded(net, ratePercent, 100);
 }

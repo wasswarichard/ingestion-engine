@@ -72,6 +72,12 @@ describe('migrations on a real database', () => {
     await migrateUp(db.sequelize);
     const migrator = createMigrator(db.sequelize);
 
+    // 004 created the invoice tables; reverting it leaves the rest.
+    await migrator.down();
+    expect(await tables()).toEqual(
+      ALL_TABLES.filter((table) => !table.startsWith('invoice')),
+    );
+
     // 003 added a column to raw_record; reverting it removes the column.
     await migrator.down();
     const columns = await db.sequelize.query(

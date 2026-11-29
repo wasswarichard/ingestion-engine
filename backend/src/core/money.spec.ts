@@ -5,6 +5,7 @@ import {
   parsePercentage,
   parsePointAmount,
   parseRate,
+  vatOn,
   type RateE4,
 } from './money.js';
 
@@ -226,5 +227,34 @@ describe('convertToEur', () => {
         true,
       );
     }
+  });
+});
+
+describe('vatOn', () => {
+  // Expected values worked out by hand: net times rate / 100, to the cent.
+  it.each([
+    [100000, 19, 19000],
+    [100000, 7, 7000],
+    [100000, 0, 0],
+    // 19 percent of 33.35 is 6.3365: up to 6.34.
+    [3335, 19, 634],
+    // 19 percent of 0.01 is 0.0019: down to 0.
+    [1, 19, 0],
+    // 7 percent of 0.50 is 0.035, exactly half a cent: away from zero.
+    [50, 7, 4],
+    // 19 percent of 0.50 is 0.095: up to 0.10.
+    [50, 19, 10],
+    [791286, 19, 150344],
+    [0, 19, 0],
+  ])('%i cents at %i percent is %i cents', (net, rate, expected) => {
+    expect(vatOn(cents(net), rate)).toBe(expected);
+  });
+
+  it.each([
+    [3335, 19],
+    [50, 7],
+    [791286, 19],
+  ])('mirrors a credit note: -%i at %i percent', (net, rate) => {
+    expect(vatOn(cents(-net), rate) + vatOn(cents(net), rate)).toBe(0);
   });
 });

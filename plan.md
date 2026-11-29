@@ -238,10 +238,10 @@ Foundation:
       the worker, the lock and resume) Land: register files by hash, store raw rows with line numbers;
       the same file again is a no-op; a broken header fails the stage with
       a readable reason.
-- [ ] B4 (written 2026-11-29, in review) Validate and load master data: partners, accounts, rates; issue
+- [x] B4 (68a5a66, pull request 8 merged 2026-11-29) Validate and load master data: partners, accounts, rates; issue
       codes; duplicate-partner proposal; row states and the count
       invariant.
-- [ ] B5 Invoices and versions: parse, validate (arithmetic, dates, sign,
+- [ ] B5 (written 2026-11-29, in review) Invoices and versions: parse, validate (arithmetic, dates, sign,
       partner), duplicates, corrected pairs, the delta as a second run.
 
 The books:

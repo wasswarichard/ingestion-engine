@@ -284,3 +284,34 @@ are corrected.
   line 19, one implausible VAT id on line 44, one missing on line 60, one
   probable duplicate on line 162 pointing at K00004, and 160 checksum
   notes.
+
+### 14. Invoices: predictions written down first, then checked (2026-11-29)
+
+- **The numbers were promised before the code existed.** When I asked the
+  agent to start this increment it listed what the real export had to
+  produce, from the findings: 1,690 invoices with 30 duplicates and 12
+  corrections from the first export, then 80 new invoices, 60 duplicates
+  and 5 corrections from the second. The first run of the finished stage
+  gave exactly these, plus 1,770 invoices in total, 40 credit notes, 55 in
+  dollars, 260 at 7 percent and 187 zero-rated, and gross totals equal to
+  the cent to those of the Python profiling. Two implementations written
+  separately agree, which is the strongest check available without a
+  reference system.
+- **A security detail checked, not assumed.** The agent knew that a view
+  bypasses row-level security by default, created the view with
+  `security_invoker`, and then proved it: it read the option back from the
+  catalogue and queried the view as a second tenant.
+- **The migration was tried before it was shown.** Before asking for
+  review the agent applied migration 004 to a scratch database and made
+  ten attempts to break its rules (update a version, replace one twice,
+  write for another tenant, and so on). All ten were refused for the
+  intended reason. The same attempts are now permanent tests.
+- **A test that failed because the system was right, again.** A test for
+  "the later export repeats a row" wrote a second file with exactly the
+  first file's bytes. Landing recognised the content and read nothing, so
+  there was no row to be a duplicate. The test was changed, with a comment,
+  and nothing in the system.
+- **Rounding, kept in one place.** Checking the VAT needed rounding, which
+  until now lived only in currency conversion. The agent did not write a
+  second rounding; it extracted the one function and put both callers on
+  it, so the rule "a half goes away from zero" exists once.
