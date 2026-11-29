@@ -62,11 +62,18 @@ bank file is JSON with amounts as strings.
 | `partners.csv` | 161 (101 K, 60 L) | K00004 and K00161 are one partner (same VAT id, same IBAN, trailing space in the name). K00018 has no country. K00043 has an impossible VAT id; K00059 has `n/a`. 16 without city. 14 groups share a name but differ in VAT id and IBAN: different partners. 160 of 161 IBANs fail mod-97: checksum can only be a warning. |
 | `invoices.csv` | 1,732 rows, 1,690 numbers | 1,276 RE, 456 ER; 41 credit notes (negative amounts). `Datum` in two formats (1,576 German, 156 ISO); `Faellig` always German. 42 numbers appear twice: 24 identical, 6 differ only in date format, 12 are an `open` and a `corrected` row with different amounts. 26 rows where net plus VAT differs from gross (by a cent, to confirm). 53 in USD. VAT 19 (1,307), 7 (247, all outgoing), 0 (178, all outgoing to AT, DK, FR, NL, PL). 12 invoices of K00018 (no country) carry 19 percent, 5 of them in USD. All ER carry 19 percent; 18 distinct descriptions. No unknown partner, no prefix mismatch. Dates 2026-01-01 to 2026-09-30. |
 | `invoices_delta_2026-10-31.csv` | 145 | 80 new numbers, 65 already known: 48 identical, 12 differ only in date format, 5 `corrected` with new amounts (about 10 percent lower). No duplicates inside the file. |
-| `bank_transactions.json` | 1,362 | 944 in, 418 out; 2026-01-05 to 2026-11-15 (21 after the delta date). 1,324 EUR, 38 USD on an EUR account, the 38 without counterparty IBAN and with the invoice's USD amount. References: 1,154 name one invoice with the exact amount (95 of all references are wrapped in text such as "Zahlung … danke"); 57 without the first hyphen (`RE2026-00277`); 19 name two invoices; 53 pay less than the invoice; 16 pay more; 63 name none (30 bank fees from the bank itself, the rest "Rechnung" or a refund from a shortened name with an unknown IBAN). No invoice is referenced by two transactions. 547 of 1,770 invoices have no payment. |
+| `bank_transactions.json` | 1,362 | 944 in, 418 out; 2026-01-05 to 2026-11-15 (21 after the delta date). 1,324 EUR, 38 USD on an EUR account, stated in dollars. (Corrected in D2: the 38 transactions without counterparty IBAN are the 30 bank fees and 8 refunds, not the USD ones; and 452 invoices have no payment, not 547. `docs/data-findings.md` is the reference from here on.) References: 1,154 name one invoice with the exact amount (95 of all references are wrapped in text such as "Zahlung … danke"); 57 without the first hyphen (`RE2026-00277`); 19 name two invoices; 53 pay less than the invoice; 16 pay more; 63 name none (30 bank fees from the bank itself, the rest "Rechnung" or a refund from a shortened name with an unknown IBAN). No invoice is referenced by two transactions. 547 of 1,770 invoices have no payment. |
 | `fx_rates.csv` | 234 | USD per 1 EUR, business days 2026-01-01 to 2026-11-27, no weekends, holiday gaps. 9 of 53 USD invoices have no rate on their date. |
 | `chart_of_accounts.csv` | 25 | SKR04 subset. Present: 1200, 1800, 1406, 3300, 3806, 3801, 4400, 4300, 4125, 4120, 5400 and 14 expense accounts. **Absent:** FX differences, cash discount (Skonto), rounding, unidentified payments, input VAT at 7 percent. |
 
-Questions the data raises, to be settled in D2 with evidence, not assumed:
+Questions the data raises. **Answered in D2, `docs/data-findings.md`
+section 6:** Q1 the `corrected` row is valid (10 of 10 paid pairs paid it);
+the 5 later reductions are decisions. Q2 all 55 underpayments are exactly
+half: partial payments, a rule. Q3 all 18 overpayments are exactly 10.00:
+a decision. Q4 booking-date rate by rule; the missing FX account is one
+decision. Q5 booked as exported, a note. Q6 a decision, proposal DE. Q7 13
+descriptions by rule, 5 by decision. Q8 no rule can assign the 33; each is
+a decision. The questions as first asked:
 
 - Q1 In an `open`/`corrected` pair, which row is the valid one? In the base
   file the `corrected` row is about 5 percent higher; in the delta it is
@@ -139,12 +146,15 @@ Questions the data raises, to be settled in D2 with evidence, not assumed:
   the signs of the source. **(incoming):** debit the expense account from a
   reviewed description table, debit 1406, credit 3300. USD is converted at
   the invoice date's rate, the previous business day's when there is none.
-- **Matching tiers:** T1 exact reference and exact open amount; T2
-  reference found after normalisation (missing hyphen, surrounding text);
-  T3 two references whose open amounts sum to the payment; T4 reference
-  found, amount differs (proposed, a decision per Q2 and Q3); T5 no
-  reference, candidate by counterparty and amount (proposed); T6 bank's own
-  fees to 6855 by a named rule; otherwise unmatched and waiting. Certain
+- **Matching tiers (revised in D2 from the findings):** T1 exact reference
+  and exact open amount; T2 reference found after normalisation (missing
+  hyphen, surrounding text); T3 two references whose open amounts sum to
+  the payment; T4a reference found, amount lower: a partial payment, booked
+  with the remainder open, certain; T4b reference found, amount higher: the
+  invoice is settled and the excess is a decision; T5 no reference: a
+  decision, with a partner proposed only when the shortened name fits
+  exactly one (no amount candidate exists in this export); T6 the bank's
+  own fees to 6855 by a named rule. Certain
   matches post: debit 1800, credit 1200 (customer) or debit 3300, credit
   1800 (supplier).
 - **Decisions:** partner merge; which version is valid; underpayment (keep
@@ -182,10 +192,10 @@ Before the build (the customer document is due "before you build"):
       HTTP tests, frontend 4 tests; coverage 100 percent of statements,
       branches, functions and lines in both; `docker compose up --build`
       answered `/api/health` and served the UI; 46 files, no export data.
-- [ ] D1 `docs/customer.md` (written 2026-11-29, in review): press release and FAQ, one to two pages. Who
+- [x] D1 (0936981, pull request 1 merged 2026-11-29) `docs/customer.md`: press release and FAQ, one to two pages. Who
       the finance lead is, what they see and do on day one and on the day
       the second export arrives, the questions they and the tax advisor ask.
-- [ ] D2 `docs/data-findings.md`: section 1 with file and line references
+- [ ] D2 (written 2026-11-29, in review) `docs/data-findings.md`: section 1 with file and line references
       and counts, and Q1 to Q8 answered from the data or marked "decision
       for the finance lead".
 - [ ] D3 `docs/design.md`, first version: data model, pipeline, rules,
@@ -275,7 +285,8 @@ there and Q2 stays in.
 
 1. Q2, the browser smoke test.
 2. The `tax_advisor` role and IBAN masking in the UI (stays in the design).
-3. T5 candidate proposals: unreferenced payments are listed as unmatched.
+3. The partner proposal for unreferenced payments: they are listed as
+   waiting, without a proposal.
 4. Ageing buckets in open items.
 5. Stryker limited to parsing, money and matching.
 
@@ -320,9 +331,9 @@ run being visible and resumable, the one command, the six documents.
   setup for the reviewer) is argued in the decision log either way.
 - O3 Repository location. Settled 2026-11-29: this folder,
   `github.com/wasswarichard/ingestion-engine`.
-- O4 Does the pull request replace the local review before a commit?
-  Default: no; I see the diff and the gates first, then the agent commits,
-  pushes the branch and opens the pull request.
+- O4 Settled 2026-11-29: I see the diff and the gates first and say
+  "commit"; the agent commits, pushes the branch and opens the pull
+  request; I merge. The agent never merges.
 - O5 The repository is public. Default: nothing changes in the plan (no
   customer data is committed), but the brief and this solution are then
   readable by anyone; making it private is one setting.

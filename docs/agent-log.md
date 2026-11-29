@@ -89,3 +89,37 @@ two things I had not asked about: the new repository is public, and the
 GitHub command-line login on this machine is a different account from the
 one that owns it (so pull requests cannot be opened from the command line
 until that is fixed). Nothing was pushed until I had seen both.
+
+### 6. Two wrong statements in the first profiling pass (2026-11-29)
+
+The baseline the agent wrote into `plan.md` said that the 38 bank
+transactions without a counterparty account were the 38 US dollar payments,
+and that 547 invoices had no payment. Both were wrong.
+
+- The first was an inference, not a measurement: two different findings
+  each had the count 38 and the agent wrote them down as the same rows.
+  They are the 30 bank fees and the 8 refunds.
+- The second came from a first matching pattern that did not yet read
+  references without a hyphen or with two invoice numbers. The figure is
+  452.
+
+Caught in increment D2, whose job was to re-derive every number with a
+file and line before any code depends on it; the second script cross-
+tabulated the two properties instead of comparing totals. Both are
+corrected in `plan.md` and listed in `docs/data-findings.md` section 8.
+New rule in `CLAUDE.md`: equal counts are not proof that two findings are
+the same rows.
+
+The same increment also overturned three assumptions in the plan, in the
+other direction: underpayments turned out to be exact halves (a rule, not
+55 decisions), overpayments are exactly 10.00 each, and no unreferenced
+payment has the amount of any open invoice (so the planned "candidate by
+amount" matching would never have found anything). The matching tiers in
+`plan.md` were revised before any of them was built.
+
+### 7. I changed my mind about who merges (2026-11-29)
+
+I first told the agent to merge pull requests itself, then took it back:
+the agent opens them, I merge. Its merge attempt on the first pull request
+had already failed harmlessly because I was merging it on GitHub at the
+same moment. The rule in `CLAUDE.md` is back to "never merge".
