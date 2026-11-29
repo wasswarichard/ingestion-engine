@@ -945,3 +945,19 @@ will not be later.
   the same build as two processes; the image was started in the
   rehearsal.
 
+### 36. The last check against the brief (2026-11-29)
+
+- **I asked the agent whether the assignment is complete.** It read the
+  brief again instead of its own plan, ran every gate on `main`, and ran
+  the one command from a fresh clone, without and with the export.
+- **It found the one hand-in that missed the brief's measure:** the
+  customer document was to be one to two pages and had 1,177 words. It
+  had said "one to two pages" in the plan since the first day; nobody
+  had counted.
+- **Shortening it ran into an earlier decision** that the document is not
+  edited after the build starts. The agent named the conflict, cut only
+  repetition, kept every promise the build does not keep as written, and
+  recorded it (D102).
+- **Pages were counted, not estimated.** The first shortened version
+  still printed on three pages; the agent rendered it and cut again.
+
