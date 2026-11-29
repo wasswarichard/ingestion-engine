@@ -265,9 +265,9 @@ Do not ask; apply the rule.
   failures, tests against a real database, models only through controlled
   services with approval.
 - **Framework and ORM (owner, 2026-11-29):** NestJS on the server (neither
-  the brief nor the job description names a framework; NestJS is the one I
-  know best) and Sequelize 6 as the ORM, through `@nestjs/sequelize` and
-  `sequelize-typescript`.
+  the brief nor the job description names a framework; its modules give
+  each concern a visible boundary) and Sequelize 6 as the ORM, through
+  `@nestjs/sequelize` and `sequelize-typescript`.
 - **Both applications come from the official generators and keep their
   conventions (owner, 2026-11-29):** `nest new` for `backend/`,
   `npm create vite -- --template react-ts` for `frontend/`. So: NestJS 12,
@@ -290,7 +290,7 @@ Do not ask; apply the rule.
   API input and the bank JSON), `csv-parse` (CSV dialects done right),
   `react`, `react-dom`, `react-router-dom`, `@tanstack/react-query`,
   `@mantine/core`, `@mantine/hooks` and its PostCSS preset (the component
-  library I know best; owner, 2026-11-29), `@tabler/icons-react`,
+  library; owner, 2026-11-29), `@tabler/icons-react`,
   `@mantine/notifications`,
   `vite`, `typescript`, `vitest`, `@vitest/coverage-v8`, `supertest`,
   `jsdom` and `@testing-library/react` (render components in tests),

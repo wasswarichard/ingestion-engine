@@ -44,4 +44,4 @@ and VAT id of the export: none is in it.
 | 24 | [Q1](24-q1.md) | 11 |
 | 25 | [Z1](25-z1.md) | 8 |
 | 26 | [Z2](26-z2.md) | 9 |
-| 27 | [Q2](27-q2.md) | 16 |
+| 27 | [Q2](27-q2.md) | 20 |
