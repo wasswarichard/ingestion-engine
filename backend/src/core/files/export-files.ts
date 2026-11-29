@@ -1,6 +1,10 @@
-// What is specific to the old system's export: its files, how they group
-// into batches, and the columns each must have.
+/**
+ * What is specific to the old system's export: its files, how they group
+ * into batches, and the columns each must have. Pure rules used when a
+ * batch is landed: no NestJS, no database.
+ */
 
+/** The five kinds of file in an export. */
 export type SourceFileKind =
   | 'partners'
   | 'invoices'
@@ -8,13 +12,15 @@ export type SourceFileKind =
   | 'fx_rates'
   | 'chart_of_accounts';
 
+/** A file of the export and what it contains. */
 export interface PlannedFile {
   name: string;
   kind: SourceFileKind;
 }
 
+/** The files of one export, loaded together. */
 export interface Batch {
-  // 'base' for the first export, 'delta-2026-10-31' for a later one.
+  /** 'base' for the first export, 'delta-2030-01-31' for a later one. */
   name: string;
   files: PlannedFile[];
 }
@@ -30,16 +36,23 @@ const BASE_FILES: PlannedFile[] = [
 
 const DELTA_FILE = /^invoices_delta_(\d{4}-\d{2}-\d{2})\.csv$/;
 
+/** Name of the batch that holds the first export. */
 export const BASE_BATCH = 'base';
 
 const BATCH_NAME = /^(base|delta-\d{4}-\d{2}-\d{2})$/;
 
+/**
+ * Tells whether a text is a batch name: 'base', or 'delta-' and an ISO
+ * date.
+ */
 export function isBatchName(name: string): boolean {
   return BATCH_NAME.test(name);
 }
 
-// More columns are fine; a missing one fails the load before anything is
-// written.
+/**
+ * The columns each kind of file must have. More columns are fine; a missing
+ * one fails the load before anything is written.
+ */
 export const REQUIRED_COLUMNS: Record<SourceFileKind, string[]> = {
   partners: [
     'partner_no',
@@ -73,12 +86,23 @@ export const REQUIRED_COLUMNS: Record<SourceFileKind, string[]> = {
   bank_transactions: [],
 };
 
+/** How the files of an export folder group into batches. */
 export interface ExportPlan {
+  /**
+   * The first export, then the later ones by date. The first lists all five
+   * of its files, whether present or not.
+   */
   batches: Batch[];
+  /** Files of the first export that are not there. */
   missing: string[];
+  /** File names that belong to no batch. */
   ignored: string[];
 }
 
+/**
+ * Groups the files of an export into batches: the five files of the first
+ * export, then one batch per `invoices_delta_<date>.csv`, by date.
+ */
 export function planExport(fileNames: string[]): ExportPlan {
   const present = new Set(fileNames);
   const baseNames = new Set(BASE_FILES.map((file) => file.name));
@@ -111,6 +135,11 @@ export function planExport(fileNames: string[]): ExportPlan {
   };
 }
 
+/**
+ * Lists the required columns that a file's header lacks.
+ *
+ * @returns Empty when none is missing.
+ */
 export function missingColumns(
   kind: SourceFileKind,
   header: string[],

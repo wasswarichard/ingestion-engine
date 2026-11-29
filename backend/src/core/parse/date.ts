@@ -1,7 +1,15 @@
+/**
+ * Reads the dates of the export, in German or ISO spelling, into one ISO
+ * form. A pure business rule: no NestJS, no database.
+ */
+
 import { failed, ok, type Parsed } from './parsed.js';
 
-// ISO text, never a JavaScript Date: a date in the books has no time zone,
-// and ISO text sorts and compares correctly as text.
+/**
+ * A calendar date as ISO text (YYYY-MM-DD), never a JavaScript Date: a date
+ * in the books has no time zone, and ISO text sorts and compares correctly
+ * as text.
+ */
 export type IsoDate = string & { readonly __brand: 'IsoDate' };
 
 const GERMAN_DATE = /^(\d{2})\.(\d{2})\.(\d{4})$/;
@@ -28,8 +36,17 @@ function build(year: string, month: string, day: string): Parsed<IsoDate> {
   return ok(`${year}-${month}-${day}` as IsoDate);
 }
 
-// Both formats appear in the same column, so the format is recognised per
-// value; both spellings give the same IsoDate.
+/**
+ * Reads a date written as DD.MM.YYYY or as YYYY-MM-DD. Both formats appear
+ * in the same column, so the format is recognised per value; both spellings
+ * give the same IsoDate.
+ *
+ * @returns The date, or why not: 'empty', 'not_a_date' (neither format) or
+ *   'impossible_date' (a day or month the calendar does not have).
+ * @example
+ * parseDate('05.03.2030') // { ok: true, value: '2030-03-05' }
+ * parseDate('2030-02-30') // { ok: false, reason: 'impossible_date' }
+ */
 export function parseDate(text: string): Parsed<IsoDate> {
   const trimmed = text.trim();
   if (trimmed === '') {

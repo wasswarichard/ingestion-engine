@@ -1,9 +1,11 @@
+/**
+ * Adds the tenant to every reference created by the migrations before it
+ * (foundation, master-data, invoices). Enforced by the database afterwards:
+ * a row cannot point at another tenant's record. Later migrations do this
+ * for their own tables.
+ */
 import { referenceWithinTenant } from './support/same-tenant.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// Adds the tenant to every reference created by the migrations before it
-// (foundation, master-data, invoices), so that a row cannot point at another tenant's record. Later
-// migrations do this for their own tables.
 
 // [table, column, referenced table]
 const REFERENCES: [string, string, string][] = [
@@ -55,6 +57,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   }
 }
 
+/** The migration that ties the earlier references to the tenant. */
 export const migration: Migration = {
   name: '20261129113000-same-tenant-references',
   up,

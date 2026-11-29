@@ -1,49 +1,89 @@
+/**
+ * Turns a matched bank transaction into the lines of its journal entry.
+ * PAY-IN and PAY-OUT settle invoices; PAY-OVER puts the excess, PAY-ACCT
+ * all of it, on the partner without an invoice; FEE is a bank charge;
+ * "+FX" marks a foreign currency (docs/design.md section 5, Match stage).
+ * Pure business rules: no NestJS, no database.
+ */
+
 import { cents, convertToEur, shareOf, type Cents } from '../money.js';
 import type { PaymentPlan } from '../matching/payment.js';
 import { PAYABLES, RECEIVABLES, type RateOfDay } from './invoice.js';
 
-// PAY-IN and PAY-OUT settle invoices; PAY-OVER puts the excess, PAY-ACCT
-// all of it, on the partner without an invoice; FEE is a bank charge.
-// "+FX": in a foreign currency. Each is described in docs/design.md.
-
 const BANK = '1800';
 const BANK_CHARGES = '6855';
 
+/** One line of the journal entry of a payment. */
 export interface PaymentLine {
   account: string;
   side: 'debit' | 'credit';
+  /** In EUR cents, without a sign: the side says which way. */
   cents: Cents;
-  // Null on the bank and fee lines, and on the line that carries an excess.
+  /**
+   * The invoice the line settles. Null on the bank, fee and exchange-rate
+   * difference lines, and on a line that goes to the partner without an
+   * invoice.
+   */
   invoiceNo: string | null;
+  /** True on a receivables or payables line. */
   openItem: boolean;
+  /**
+   * The amount as the statement has it, in cents of its currency, and the
+   * rate used. Null for a payment in EUR and on the exchange-rate
+   * difference line.
+   */
   original: { currency: string; cents: Cents; rate: RateOfDay } | null;
 }
 
+/**
+ * What to do with a matched payment: book these lines under the rule id, or
+ * hold it. `reason` is a stable code; `detail` names the currency or
+ * account concerned.
+ */
 export type PaymentPosting =
   | { kind: 'post'; ruleId: string; lines: PaymentLine[] }
   | { kind: 'hold'; reason: string; detail: Record<string, string> };
 
-// What is still open on an invoice in a foreign currency: in its own
-// currency, and as it stands in the books in EUR.
+/** What is still open on an invoice in a foreign currency. */
 export interface OpenInBoth {
+  /** In cents of the invoice's own currency. */
   open: Cents;
+  /** As it stands in the books, in EUR cents. */
   openEur: Cents;
 }
 
+/** What posting a payment in a foreign currency needs in addition. */
 export interface ForeignPayment {
   currency: string;
-  // Of the booking date. Undefined when there is none on or before it.
+  /** Of the booking date. Undefined when there is none on or before it. */
   rate: RateOfDay | undefined;
-  // Where the exchange-rate difference goes: the finance lead's answer.
+  /** Where the exchange-rate difference goes: the finance lead's answer. */
   differenceAccount: string;
+  /** What is still open on the invoice with this number. */
   invoice(invoiceNo: string): OpenInBoth;
 }
 
+/**
+ * Plans the journal entry of a bank transaction that matching has placed:
+ * the bank line against the invoices it pays, the partner's account or the
+ * bank charges. In a foreign currency the statement's amount is converted
+ * at the rate of the booking date, each invoice is settled at its booked
+ * EUR amount, and the difference goes to the account the finance lead
+ * chose.
+ *
+ * @param amount The statement's amount in cents of its own currency. Above
+ *   zero: received. Below zero: paid.
+ * @param plan What matching decided; a payment on hold has no entry.
+ * @param accountExists Whether the customer's chart has the account.
+ * @param foreign Null for a payment in EUR.
+ * @returns The lines under PAY-IN, PAY-OUT, PAY-OVER, PAY-ACCT or FEE, with
+ *   "+FX" in a foreign currency; or a hold: 'no_exchange_rate' or
+ *   'account_not_in_chart'.
+ */
 export function planPaymentPosting(
   amount: Cents,
   plan: Exclude<PaymentPlan, { kind: 'hold' }>,
   accountExists: (account: string) => boolean,
-  // Null for a payment in EUR.
   foreign: ForeignPayment | null = null,
 ): PaymentPosting {
   if (foreign !== null && foreign.rate === undefined) {

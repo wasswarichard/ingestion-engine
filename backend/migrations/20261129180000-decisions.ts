@@ -1,11 +1,14 @@
+/**
+ * Adds decision (a question only the finance lead can answer, with the
+ * current answer) and decision_answer (every answer ever given, in order).
+ * Enforced by the database: one decision per subject, its subject is fixed,
+ * an answered decision cannot be reopened, an answer given cannot be
+ * changed, and a mapping that came from a decision names it.
+ */
 import { DataTypes, literal } from 'sequelize';
 import { referenceWithinTenant } from './support/same-tenant.js';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// decision: a question only the finance lead can answer, with the current
-// answer. decision_answer: every answer ever given, in order; never changed.
-// An account mapping that came from a decision names it.
 
 const id = {
   type: DataTypes.UUID,
@@ -29,7 +32,7 @@ async function up(context: MigrationContext) {
       },
       kind: { type: DataTypes.TEXT, allowNull: false },
       // What the decision is about, as a fact from the data and not a
-      // database id ('expense_account:Schulung + Reise'), so that it is
+      // database id ('expense_account:<description>'), so that it is
       // found again after any re-run and on the next export.
       subject_key: { type: DataTypes.TEXT, allowNull: false },
       status: { type: DataTypes.TEXT, allowNull: false },
@@ -174,6 +177,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await sql('DROP FUNCTION decision_subject_fixed()');
 }
 
+/** The decisions migration: decisions and the history of their answers. */
 export const migration: Migration = {
   name: '20261129180000-decisions',
   up,

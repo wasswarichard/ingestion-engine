@@ -1,11 +1,14 @@
+/**
+ * Adds the books (journal_entry, journal_line) plus account_mapping and
+ * posting_hold. Enforced by the database, not the application: an entry has
+ * at least two lines and its debits equal its credits (checked at commit),
+ * a line is a debit or a credit, a booking cannot be changed, an entry is
+ * reversed at most once, and the application role cannot delete.
+ */
 import { DataTypes, literal } from 'sequelize';
 import { referenceWithinTenant } from './support/same-tenant.js';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// The books: journal_entry and journal_line, plus account_mapping and
-// posting_hold. Enforced here, not in the application: every entry
-// balances, a booking cannot be changed, and nothing can be deleted.
 
 const TABLES = [
   'journal_entry',
@@ -247,6 +250,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await sql('ALTER TABLE account DROP CONSTRAINT account_tenant_and_id_unique');
 }
 
+/** The journal migration: entries, lines, account mappings and holds. */
 export const migration: Migration = {
   name: '20261129114500-journal',
   up,

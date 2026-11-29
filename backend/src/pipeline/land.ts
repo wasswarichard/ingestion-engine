@@ -1,3 +1,8 @@
+/**
+ * Stage 1, land: registers each file of a batch and stores every row as it
+ * arrived, before anything is interpreted. A bad file stops the load here; a
+ * bad row is stored like any other and judged by the next stage.
+ */
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -14,15 +19,17 @@ import { RawRecord } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
 import { StageFailure, type StageCounts } from './stage.js';
 
-// Stage 1: register each file of a batch and store every row as it arrived.
-
+/** One row of a file, ready to be stored. */
 interface LandableRow {
+  /** The line of the file the row starts on. */
   lineNo: number;
+  /** The text of the row exactly as it arrived. */
   raw: string;
-  // Null when the row could not be split.
+  /** The values by column name. Null when the row could not be split. */
   fields: Record<string, unknown> | null;
 }
 
+/** A file of the batch that was read and found usable, not yet stored. */
 interface ReadFile {
   file: PlannedFile;
   sha256: string;
@@ -31,14 +38,18 @@ interface ReadFile {
   rows: LandableRow[];
 }
 
+/** Rows stored per insert statement. */
 const INSERT_CHUNK = 1000;
 
 function sha256(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
-// A bad file throws; a single bad row does not, and is landed like any
-// other to be rejected by the next stage.
+/**
+ * Reads one file and splits it into rows. A bad file throws a
+ * `StageFailure`; a single bad row does not, and is landed like any other to
+ * be rejected by the next stage.
+ */
 async function readExportFile(
   exportDir: string,
   file: PlannedFile,
@@ -98,7 +109,10 @@ async function readExportFile(
   };
 }
 
-// Returns false when the same bytes were landed before.
+/**
+ * Stores one file and its rows. Returns false when the same bytes were landed
+ * before.
+ */
 async function writeFile(
   sequelize: Sequelize,
   transaction: Transaction,
@@ -149,8 +163,18 @@ async function writeFile(
   return true;
 }
 
-// All files are read and checked first: if any cannot be used, nothing is
-// written. Then one transaction per file.
+/**
+ * Stores the files of one batch as they arrived. All files are read and
+ * checked first: if any cannot be used, nothing is written (see D36). Then
+ * each file is stored in a transaction of its own.
+ *
+ * @param runId - The load the files are registered under.
+ * @param exportDir - The folder that holds the export files.
+ * @returns `files` and `rows` stored by this call, and `filesAlreadyLanded`:
+ *   files whose content was stored before and that were left alone.
+ * @throws StageFailure when the folder cannot be opened, the batch has no
+ *   files there or lacks one, or a file cannot be read or lacks a column.
+ */
 export async function landBatch(
   sequelize: Sequelize,
   tenantId: string,

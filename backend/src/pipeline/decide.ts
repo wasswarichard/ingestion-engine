@@ -1,3 +1,9 @@
+/**
+ * Stage 6, decide: turns what waits into questions for the finance lead.
+ * One decision per subject, however many invoices or payments wait for it
+ * (see D62). The evidence of an open decision is refreshed; an answered one
+ * is left as it is.
+ */
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import {
   countryKey,
@@ -16,17 +22,26 @@ import { Account, Partner } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 6, Decide: turn what waits into questions for the finance lead.
-// One decision per subject, however many invoices wait for it. The evidence
-// of an open decision is refreshed; an answered one is left as it is.
-
+/** A question the data calls for, before it is stored. */
 interface Raised {
   kind: string;
+  /**
+   * A fact from the data that names what the question is about; one decision
+   * per key.
+   */
   subjectKey: string;
+  /** The evidence shown to the finance lead. */
   subject: Record<string, unknown>;
+  /**
+   * The answer suggested to the finance lead. Null when the data suggests none.
+   */
   proposal: Record<string, unknown> | null;
 }
 
+/**
+ * Stores a new decision, or refreshes the evidence of one that is still open.
+ * Returns true when it is new.
+ */
 async function upsert(
   sequelize: Sequelize,
   tenantId: string,
@@ -55,6 +70,12 @@ async function upsert(
   return rows.length > 0 && rows[0].inserted;
 }
 
+/**
+ * Raises the decisions the books call for, in one transaction of its own.
+ * Safe to run again: there is one decision per subject key.
+ *
+ * @returns See `raiseDecisionsIn`.
+ */
 export function raiseDecisions(
   sequelize: Sequelize,
   tenantId: string,
@@ -64,6 +85,18 @@ export function raiseDecisions(
   );
 }
 
+/**
+ * Raises the decisions the books call for, within a transaction the caller
+ * already holds (a decision being applied). Four kinds come from what is
+ * held: an expense account per supplier description, the one-cent
+ * difference, the account for exchange-rate differences, and the partner of
+ * each payment that names no invoice. Four kinds hold nothing back (see
+ * D69): overpayments, invoices reduced after payment, partners listed twice,
+ * and partners without a country.
+ *
+ * @returns `raised`: decisions created by this call; `open`: all decisions
+ *   that wait for an answer now.
+ */
 export async function raiseDecisionsIn(
   sequelize: Sequelize,
   tenantId: string,

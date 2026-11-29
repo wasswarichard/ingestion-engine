@@ -1,10 +1,14 @@
+/**
+ * Adds bank_transaction and payment_match, and lets a journal entry or a
+ * hold be about a bank transaction. Enforced by the database: an entry or a
+ * hold is about an invoice version or a bank transaction, exactly one of
+ * the two; a transaction is matched to an invoice at most once; a match
+ * cannot be changed.
+ */
 import { DataTypes, literal } from 'sequelize';
 import { referenceWithinTenant } from './support/same-tenant.js';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// bank_transaction and payment_match. A journal entry or a hold is now about
-// an invoice version or a bank transaction: exactly one of the two.
 
 const TABLES = ['bank_transaction', 'payment_match'];
 
@@ -162,4 +166,5 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await queryInterface.dropTable('bank_transaction', { transaction });
 }
 
+/** The bank migration: bank transactions and payment matches. */
 export const migration: Migration = { name: '20261129150000-bank', up, down };

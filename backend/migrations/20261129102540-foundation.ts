@@ -1,13 +1,24 @@
+/**
+ * Adds tenant and the evidence tables (import_run, run_stage, source_file,
+ * raw_record), the application role and the tenant isolation every later
+ * table follows. Enforced by the database: one unfinished run per tenant, a
+ * file's content once per tenant, a raw row that cannot be changed and
+ * whose outcome is written once, and no deleting by the application.
+ */
 import { DataTypes, literal } from 'sequelize';
 import type { Migration, MigrationContext } from './types.js';
 
-// The evidence tables (tenant, import_run, run_stage, source_file,
-// raw_record) and the tenant isolation every later table follows.
-
-// Not the owner and not a superuser, so row-level security applies to it.
-// It may read, insert and update; it may not delete.
+/**
+ * The database role the application works as. Not the owner and not a
+ * superuser, so row-level security applies to it. It may read, insert and
+ * update; it may not delete.
+ */
 export const APP_ROLE = 'ingestion_app';
 
+/**
+ * The transaction setting that names the current tenant; the row-level
+ * security policies compare `tenant_id` with it.
+ */
 export const TENANT_SETTING = 'app.tenant_id';
 
 const TENANT_TABLES = ['import_run', 'run_stage', 'source_file', 'raw_record'];
@@ -56,7 +67,7 @@ async function up({ queryInterface, transaction }: MigrationContext) {
     {
       id,
       tenant_id: tenantId,
-      // Which export this run loads: 'base', then 'delta-2026-10-31', ...
+      // Which export this run loads: the base export, then each delta.
       batch: { type: DataTypes.TEXT, allowNull: false },
       status: { type: DataTypes.TEXT, allowNull: false },
       started_at: { type: DataTypes.DATE, allowNull: true },
@@ -255,6 +266,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   // The role is not dropped: other databases on the server may use it.
 }
 
+/** The foundation migration: tenant, the evidence tables and isolation. */
 export const migration: Migration = {
   name: '20261129102540-foundation',
   up,

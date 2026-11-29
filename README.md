@@ -74,6 +74,10 @@ docker compose exec app node dist/src/main.js load delta-2026-10-31
 
 `docker compose logs -f worker` shows each stage as it finishes.
 
+The API is documented at <http://localhost:3000/api/docs> (Swagger; the
+OpenAPI document is at `/api/docs-json`). The page is served by the
+application itself and loads nothing from another server.
+
 At this stage the page shows that the API is running and that no export has
 been loaded.
 

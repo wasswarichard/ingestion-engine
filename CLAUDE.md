@@ -73,19 +73,52 @@ I lead a live walkthrough and take questions on any decision. So:
 2. **Explain as you go.** After each increment: a short plain-language
    explanation of the design decision and the one or two questions the
    Agent F team might ask about it.
-3. **Few comments, and only for why (owner, 2026-11-29).** A comment stays
-   when it states a rule, a trap or a decision the code cannot show: why a
-   half rounds away from zero, why a view needs `security_invoker`. It goes
-   when it restates what the code says, describes a type whose name already
-   does, or narrates steps. No essay at the top of a file: at most three
-   lines saying what the file is for. The longer reasoning belongs in
-   `docs/decisions.md`, where it is already written.
+3. **The code documents itself for a reader who has not seen it (owner,
+   2026-11-29; replaces "few comments" of the same day).** The full rule is
+   "Documentation in code" below. In short: every file and every exported
+   name says what it is for; a comment inside a function says why, never
+   what.
 4. **Every significant decision goes into `docs/decisions.md` in the same
    increment** (number, date, decision, reason, alternative rejected). The
    decision log is a deliverable and is written as we go, never
    reconstructed at the end.
 5. **No new dependency without a one-sentence reason** I can repeat, noted
    in the decision log. The allowed set is in section 2.
+
+### HARD RULE — documentation in code
+
+The reader is someone opening a file for the first time in the walkthrough.
+They should learn what it is for without reading its body.
+
+- **Every source file starts with a `/** … */` header**: what the file is
+  for and where it sits (which stage, which layer), in two to five lines.
+- **Every exported function, class, type, interface and constant has a
+  TSDoc block.** The first sentence says what it does, in the customer's
+  words (invoice, payment, booking), not in the code's. Then only what
+  helps: `@param` where name and type do not already say it, `@returns`
+  where the result needs explaining, `@throws` for an error a caller must
+  handle, `@example` for a pure rule where one case says more than a
+  sentence.
+- **A field whose unit or meaning is not in its name gets a `/** … */`
+  line**: cents or euros, the sign, what `null` means.
+- **Inside a function, `//` comments say why**: a rule, a trap, a decision
+  the code cannot show. At most three lines. Longer reasoning goes to
+  `docs/decisions.md` and the comment names the decision (D67).
+- **Never**: a comment that restates the line below it, narrates steps,
+  describes a type whose name already does, or praises the code. Never a
+  value from a customer's row in a comment or an example.
+- **A comment is changed in the same commit as the code it describes.** A
+  stale comment is a defect.
+- **Tests document through their names.** `describe` and `it` read as
+  sentences about behaviour. A comment in a test is for a calculation done
+  by hand.
+- **The HTTP API is documented with Swagger**, served at `/api/docs` (JSON
+  at `/api/docs-json`). Every controller has `@ApiTags`; every route has
+  `@ApiOperation` with a summary and a typed response (`@ApiOkResponse`
+  and its error responses) whose DTO class has `@ApiProperty` on every
+  field. A test fails when a route lacks a summary or a response type.
+- **A change that only touches comments says so**: "behaviour
+  preservation", shown by a diff with comments removed that is empty.
 
 ### HARD RULE — the customer's data stays on this machine
 

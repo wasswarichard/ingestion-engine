@@ -1,13 +1,29 @@
+/**
+ * Runs one stage of a load and records its status in `run_stage`.
+ * All six stages (land, parse, resolve, post, match, decide) go through
+ * `runStage`; a stage that is done is skipped, so a failed load can be
+ * started again and continues where it stopped.
+ */
 import { Logger } from '@nestjs/common';
 import type { Sequelize } from 'sequelize';
 import { RunStage } from '../db/models/index.js';
 import type { StageName } from '../db/models/run-stage.model.js';
 import { withTenant } from '../db/tenant.js';
 
+/**
+ * What a stage reports when it finishes: one number per name, for example
+ * rows read, invoices booked or payments held. Stored with the stage's
+ * status.
+ */
 export type StageCounts = Record<string, number>;
 
-// The message is written for the finance lead: it names the file and what
-// is wrong, and contains no content of any row.
+/**
+ * The load cannot go on because of the export itself: a missing file, a
+ * missing column, an earlier export that is not loaded yet. The message is
+ * written for the finance lead: it names the file and what is wrong, and
+ * contains no content of any row (see D38). `code` is the stable name of
+ * the reason, for the log.
+ */
 export class StageFailure extends Error {
   constructor(
     readonly code: string,
@@ -20,8 +36,17 @@ export class StageFailure extends Error {
 
 const logger = new Logger('Pipeline');
 
-// A stage already done is not run again. The status is written in its own
-// transactions, so "failed" is recorded even when the work was rolled back.
+/**
+ * Runs one stage of a load, unless that stage is already done for this run.
+ * The status is written in transactions of its own, so "failed" is recorded
+ * even when the work was rolled back.
+ *
+ * @param work - The stage itself; it opens its own transaction.
+ * @returns The counts of the stage: those of this call, or the stored ones
+ *   when the stage was already done and `work` was not called.
+ * @throws Whatever `work` throws (a `StageFailure` for an unusable export),
+ *   after the stage is recorded as failed with the message.
+ */
 export async function runStage(
   sequelize: Sequelize,
   tenantId: string,
@@ -86,6 +111,7 @@ export async function runStage(
   }
 }
 
+/** Writes the final status of a stage, in a transaction of its own. */
 function finish(
   sequelize: Sequelize,
   tenantId: string,

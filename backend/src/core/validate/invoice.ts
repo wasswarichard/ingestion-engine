@@ -1,3 +1,9 @@
+/**
+ * Checks one row of the invoice file, turns it into typed values, and
+ * fingerprints its content so a repeated row is recognised. Pure business
+ * rules of the Parse and validate stage: no NestJS, no database.
+ */
+
 import { createHash } from 'node:crypto';
 import {
   parseGermanAmount,
@@ -14,28 +20,40 @@ import {
   type Validated,
 } from './issue.js';
 
+/** Whether we sent the invoice (outgoing) or received it (incoming). */
 export type InvoiceDirection = 'outgoing' | 'incoming';
+/** Whether a row is an invoice or a credit note. */
 export type InvoiceKind = 'invoice' | 'credit_note';
+/**
+ * The status the old system gave a row: 'open', or 'corrected' for a row
+ * that replaces an earlier one of the same invoice number.
+ */
 export type SourceStatus = 'open' | 'corrected';
 
+/** One row of the invoice file, with typed values. */
 export interface InvoiceRecord {
   invoiceNo: string;
+  /** Read from the form of the invoice number. */
   direction: InvoiceDirection;
   partnerNo: string;
   invoiceDate: IsoDate;
   dueDate: IsoDate;
   currency: string;
-  // In the invoice's own currency; negative for a credit note.
+  /** In cents of the invoice's own currency; negative for a credit note. */
   net: Cents;
+  /** In cents of the invoice's own currency; negative for a credit note. */
   vat: Cents;
+  /** In cents of the invoice's own currency; negative for a credit note. */
   gross: Cents;
+  /** A whole percentage, such as 19. */
   vatRate: number;
   kind: InvoiceKind;
+  /** Null when the row has none, which is reported as a warning. */
   description: string | null;
   sourceStatus: SourceStatus;
 }
 
-// RE-2026-00213: an invoice we sent (Rechnung). ER-L00125-01369: one we
+// RE-2030-00001: an invoice we sent (Rechnung). ER-L00001-00001: one we
 // received (Eingangsrechnung), carrying the supplier's number.
 const OUTGOING_NO = /^RE-\d{4}-\d{5}$/;
 const INCOMING_NO = /^ER-(L\d{5})-\d{5}$/;
@@ -52,8 +70,17 @@ function amount(fields: Record<string, unknown>, column: string): Cents | null {
   return parsed.ok ? parsed.value : null;
 }
 
-// Rejected when a booking could only be made from the row by guessing.
-// What is merely noteworthy is reported and the row is loaded.
+/**
+ * Checks one row of the invoice file. Rejected when a booking could only be
+ * made from the row by guessing. What is merely noteworthy is reported and
+ * the row is loaded.
+ *
+ * @param fields The row by the file's German column names.
+ * @returns The invoice with its warnings, or a rejection: an unreadable
+ *   number, partner, date, currency, amount, VAT rate, kind or status; a
+ *   partner that does not fit the direction; a sign that does not fit the
+ *   kind; or a gross more than one cent away from net plus VAT.
+ */
 export function validateInvoice(
   fields: Record<string, unknown>,
 ): Validated<InvoiceRecord> {
@@ -185,8 +212,15 @@ export function validateInvoice(
   };
 }
 
-// Dates are ISO text and amounts cents here, so rows that differ only in
-// date format or spacing have the same hash.
+/**
+ * Fingerprints the content of an invoice row, so that the same invoice sent
+ * again is recognised as a duplicate. Dates are ISO text and amounts cents
+ * here, so rows that differ only in date format or spacing have the same
+ * hash.
+ *
+ * @returns SHA-256 in hex over every field of the record except
+ *   `direction`.
+ */
 export function contentHash(record: InvoiceRecord): string {
   const content = [
     record.invoiceNo,

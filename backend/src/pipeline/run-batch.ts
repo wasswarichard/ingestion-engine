@@ -1,3 +1,8 @@
+/**
+ * Takes one batch (the files of one export) through the six stages in
+ * order: land, parse, resolve, post, match, decide. This is what a load job
+ * and verify call.
+ */
 import { readdir } from 'node:fs/promises';
 import type { Sequelize } from 'sequelize';
 import { planExport } from '../core/files/export-files.js';
@@ -12,15 +17,24 @@ import { postInvoices } from './post.js';
 import { findOrCreateRun, setRunStatus } from './run.js';
 import { runStage, StageFailure, type StageCounts } from './stage.js';
 
+/** What loading one batch did, stage by stage, in the order they ran. */
 export interface BatchResult {
+  /** The name of the batch. */
   batch: string;
   stages: { stage: string; counts: StageCounts }[];
 }
 
+/**
+ * The reason stored on a load that stopped for anything but a
+ * `StageFailure`. The error's own text may quote a row, so it is not shown.
+ */
 export const UNEXPECTED_FAILURE =
   'The load stopped because of an unexpected error. Nothing was half-booked; it can be started again.';
 
-// A later export corrects an earlier one, so it cannot be loaded first.
+/**
+ * A later export corrects an earlier one, so it is refused until every earlier
+ * one is loaded (see D72).
+ */
 async function requireEarlierBatches(
   sequelize: Sequelize,
   tenantId: string,
@@ -44,8 +58,20 @@ async function requireEarlierBatches(
   }
 }
 
-// A stage that is already done is skipped, so calling this again after a
-// failure continues at the stage that failed.
+/**
+ * Loads one batch of the export into the books. A stage that is already
+ * done is skipped, so calling this again after a failure continues at the
+ * stage that failed. The run ends as done, or as failed with a reason for
+ * the finance lead.
+ *
+ * @param exportDir - The folder that holds the export files.
+ * @param batch - The name of the batch, as `planExport` gives it.
+ * @returns The counts of each stage; for a stage done earlier, the counts
+ *   stored then.
+ * @throws StageFailure when the export cannot be used or an earlier batch is
+ *   not loaded yet. Trying again does not help until the export is fixed.
+ *   Any other error is passed on unchanged and can be tried again.
+ */
 export async function runBatch(
   sequelize: Sequelize,
   tenantId: string,

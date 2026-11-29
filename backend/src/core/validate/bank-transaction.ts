@@ -1,3 +1,9 @@
+/**
+ * Checks one transaction of the bank statement and turns it into typed
+ * values. A pure business rule of the Parse and validate stage: no NestJS,
+ * no database.
+ */
+
 import { parsePointAmount, type Cents } from '../money.js';
 import { parseDate, type IsoDate } from '../parse/date.js';
 import {
@@ -8,12 +14,18 @@ import {
   type Validated,
 } from './issue.js';
 
+/**
+ * One transaction of the bank statement. The counterparty's name and
+ * account and the reference are null when the statement leaves them out.
+ */
 export interface BankTransactionRecord {
+  /** The statement's own id of the transaction. */
   txId: string;
   bookingDate: IsoDate;
   valueDate: IsoDate;
-  // Above zero: received. Below zero: paid.
+  /** In cents of `currency`. Above zero: received. Below zero: paid. */
   amount: Cents;
+  /** Three capital letters; not checked against a list of currencies. */
   currency: string;
   counterpartyName: string | null;
   counterpartyIban: string | null;
@@ -22,8 +34,16 @@ export interface BankTransactionRecord {
 
 const CURRENCY = /^[A-Z]{3}$/;
 
-// A missing reference or counterparty is not a reason to reject: such a
-// transaction is loaded and waits for a decision.
+/**
+ * Checks one transaction of the bank statement. A missing reference or
+ * counterparty is not a reason to reject: such a transaction is loaded and
+ * waits for a decision.
+ *
+ * @param fields The transaction by the statement's field names.
+ * @returns The transaction, or a rejection when its id, a date, the amount
+ *   or the currency cannot be read, or the amount is zero. A value date
+ *   before the booking date is reported as a warning.
+ */
 export function validateBankTransaction(
   fields: Record<string, unknown>,
 ): Validated<BankTransactionRecord> {

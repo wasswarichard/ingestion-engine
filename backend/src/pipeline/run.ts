@@ -1,9 +1,20 @@
+/**
+ * The record of one load of one batch (`import_run`): created when the load
+ * starts, and given its final status when it ends. Used by the batch runner
+ * and by verify.
+ */
 import type { Sequelize } from 'sequelize';
 import { ImportRun } from '../db/models/index.js';
 import type { RunStatus } from '../db/models/import-run.model.js';
 import { withTenant } from '../db/tenant.js';
 
-// A batch has exactly one run (unique in the database).
+/**
+ * Returns the load of a batch, starting its record when there is none. A
+ * batch has exactly one run (unique in the database), so loading it again
+ * continues the same run.
+ *
+ * @param batch - The name of the batch, as `planExport` gives it.
+ */
 export async function findOrCreateRun(
   sequelize: Sequelize,
   tenantId: string,
@@ -19,6 +30,13 @@ export async function findOrCreateRun(
   });
 }
 
+/**
+ * Records where a load stands: running, done or failed. Any status but
+ * `running` also sets the time it finished.
+ *
+ * @param error - The reason shown to the finance lead when the load failed;
+ *   left out, it clears an earlier reason.
+ */
 export async function setRunStatus(
   sequelize: Sequelize,
   tenantId: string,

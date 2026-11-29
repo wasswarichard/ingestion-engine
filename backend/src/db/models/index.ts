@@ -1,3 +1,8 @@
+/**
+ * Every table as a model, in one place. Database layer. Models declare
+ * columns and nothing else: no hooks, no scopes, no logic. The rules live
+ * in the migrations and in `core/`.
+ */
 import { AccountMapping } from './account-mapping.model.js';
 import { Account } from './account.model.js';
 import { BankTransaction } from './bank-transaction.model.js';
@@ -40,6 +45,9 @@ export {
   Tenant,
 };
 
+/**
+ * Every model, as registered on a connection.
+ */
 export const models = [
   Tenant,
   ImportRun,

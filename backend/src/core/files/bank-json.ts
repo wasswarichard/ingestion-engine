@@ -1,13 +1,25 @@
-// JSON.parse forgets where a value stood in the file, and traceability needs
-// the line. So the text is walked once to cut out each transaction.
+/**
+ * Splits the bank statement, a JSON file, into its transactions, each with
+ * its line number and original text. JSON.parse forgets where a value stood
+ * in the file, and traceability needs the line, so the text is walked once
+ * to cut out each transaction. A pure rule: no NestJS, no database.
+ */
 
+/** One transaction as it stood in the bank file. */
 export interface BankRecord {
-  // Line of the file on which the transaction's opening brace stands.
+  /** Line of the file on which the transaction's opening brace stands. */
   lineNo: number;
+  /** The transaction's text as in the file, from brace to brace. */
   raw: string;
+  /** The same text parsed; the values are not checked yet. */
   fields: Record<string, unknown>;
 }
 
+/**
+ * The transactions of the bank file, or why it is refused: 'not_json' when
+ * it does not parse, 'unexpected_shape' when it is not an object with a
+ * list `transactions` of objects.
+ */
 export type BankSplitResult =
   | { ok: true; records: BankRecord[] }
   | {
@@ -18,6 +30,12 @@ export type BankSplitResult =
 
 const TRANSACTIONS_KEY = '"transactions"';
 
+/**
+ * Cuts the bank statement into its transactions.
+ *
+ * @param text The whole file, already decoded.
+ * @returns The transactions in file order, or a refusal of the whole file.
+ */
 export function splitBankJson(text: string): BankSplitResult {
   let document: unknown;
   try {

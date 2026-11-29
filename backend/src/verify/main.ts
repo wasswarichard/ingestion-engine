@@ -1,11 +1,26 @@
+/**
+ * The verify command: loads the export into a database of its own, prints
+ * what each stage did and the result of every check, and gives the exit
+ * code.
+ */
 import { databaseUrl } from '../db/database.config.js';
 import { verifyExport } from './verify.js';
 
+/**
+ * The folder that holds the export: `EXPORT_DIR`, or `../export` when it is not
+ * set.
+ */
 export function exportDirFrom(env: NodeJS.ProcessEnv): string {
   return env.EXPORT_DIR ?? '../export';
 }
 
-// Returns the exit code: 0 when every check passed.
+/**
+ * Verifies the export and prints the report: the counts of every stage per
+ * batch, then each check with PASS or FAIL and its numbers.
+ *
+ * @param print - Receives the report, one line at a time.
+ * @returns The exit code: 0 when every check passed, 1 otherwise.
+ */
 export async function main(
   env: NodeJS.ProcessEnv,
   print: (line: string) => void,

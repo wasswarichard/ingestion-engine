@@ -1010,3 +1010,28 @@ documents for it.
   BullMQ then leaves closing it to the caller, in each place.
 - **Found by:** the first test run. The agent's knowledge of the library
   predated this change; it read the installed source instead of guessing.
+
+## D74 — The code is documented for a first-time reader; the API with Swagger (2026-11-29)
+
+Replaces the "few comments" rule of the same day. Every source file opens
+with what it is for; every exported name has a TSDoc block that says what
+it does in the customer's words; a field whose unit is not in its name
+says it. Inside a function a comment still says only why. The HTTP API is
+described with `@nestjs/swagger` and served at `/api/docs`.
+
+- **Reason:** the code is read in a walkthrough by people who have not
+  seen it. A name tells what a thing is called, not what it is for or what
+  its numbers mean (cents, sign, what `null` stands for).
+- **What stays from the earlier rule:** no comment that restates the code,
+  no narration, no essay; the longer reasoning lives here and a comment
+  names the decision.
+- **Dependency:** `@nestjs/swagger`, the NestJS module for OpenAPI. Reason:
+  the API's description is generated from the code that serves it, so it
+  cannot drift from it. Its page is served from the application; nothing
+  is loaded from another server.
+- **Kept true by a test, not by the rule:** a route without a summary, a
+  tag or a typed answer fails `app.e2e-spec.ts`. Comments have no such
+  gate; a change to them is reviewed like code.
+- **Cost:** response shapes are classes with a decorator per field. Request
+  validation stays with zod (`CLAUDE.md`, API and UI); the two are joined when
+  the first endpoint with a body is built (A1).

@@ -1,9 +1,12 @@
+/**
+ * Adds raw_record.fields: a row's values by column name, split once at
+ * landing and stored beside its text, so no later stage needs the file's
+ * header again. NULL when the row could not be split. Enforced by the
+ * database: the write-once trigger of the foundation migration now also
+ * refuses a change to the fields.
+ */
 import { DataTypes } from 'sequelize';
 import type { Migration, MigrationContext } from './types.js';
-
-// A row's values by column name, split once at landing and stored beside
-// its text: no later stage needs the file's header again. NULL when the row
-// could not be split. The write-once trigger of the foundation migration is extended to cover it.
 
 const FUNCTION_HEADER = `
   CREATE OR REPLACE FUNCTION raw_record_write_once() RETURNS trigger
@@ -48,6 +51,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await queryInterface.removeColumn('raw_record', 'fields', { transaction });
 }
 
+/** The raw-record-fields migration: the split values of a source row. */
 export const migration: Migration = {
   name: '20261129111406-raw-record-fields',
   up,

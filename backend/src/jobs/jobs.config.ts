@@ -1,28 +1,53 @@
+/**
+ * Settings of the background jobs: where Redis is, where the export lies,
+ * and how a load is retried and taken over. Sits in the jobs layer and is
+ * shared by the application, the worker and the `load` command.
+ */
+
+/** Injection token under which the modules provide the {@link JobsConfig}. */
 export const JOBS_CONFIG = Symbol('JOBS_CONFIG');
 
-// The default is the Compose Redis as seen from the host; the containers
-// set REDIS_URL themselves.
+/**
+ * Redis address used when `REDIS_URL` is not set: the Compose Redis as seen
+ * from the host. The containers set `REDIS_URL` themselves.
+ */
 export const DEFAULT_REDIS_URL = 'redis://localhost:63799';
 
+/**
+ * Settings of the load queue and its worker, read once from the
+ * environment.
+ */
 export interface JobsConfig {
+  /** Where Redis is, taken from `REDIS_URL`. */
   connection: {
     host: string;
     port: number;
     username?: string;
     password?: string;
   };
-  // Keys of this application in Redis start with it.
+  /** Keys of this application in Redis start with it. */
   prefix: string;
+  /** Folder that holds the files of the customer's export. */
   exportDir: string;
-  // How often a load is tried before it is given up.
+  /** How often a load is tried before it is given up. */
   attempts: number;
-  // Wait before the second attempt; doubled for each one after.
+  /**
+   * Milliseconds to wait before the second attempt; doubled for each one
+   * after.
+   */
   backoffMs: number;
-  // A load whose worker has not been heard from for this long is taken
-  // over by another.
+  /**
+   * Milliseconds a worker's claim on a load lasts without renewal. A load
+   * whose worker has not been heard from for this long is taken over by
+   * another.
+   */
   lockDurationMs: number;
-  // Wait before looking again when the tenant's other load is running.
+  /**
+   * Milliseconds to wait before looking again when the tenant's other load
+   * is running.
+   */
   busyDelayMs: number;
+  /** How many loads one worker process runs at the same time. */
   concurrency: number;
 }
 
@@ -31,6 +56,15 @@ function positive(text: string | undefined, fallback: number): number {
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
+/**
+ * Reads the queue settings from the environment.
+ *
+ * A number that is missing, not a whole number or not above zero falls back
+ * to its default: three attempts, 5 seconds backoff, 30 seconds claim,
+ * 5 seconds busy delay, two loads at a time.
+ *
+ * @throws TypeError when `REDIS_URL` is not a URL.
+ */
 export function jobsConfig(env: NodeJS.ProcessEnv = process.env): JobsConfig {
   const url = new URL(env.REDIS_URL ?? DEFAULT_REDIS_URL);
   return {

@@ -1,3 +1,9 @@
+/**
+ * Stage 5, match: loads the bank statement, matches each transaction to the
+ * invoices its reference names, and books the payment, the bank's fee or a
+ * payment on a partner's account. What cannot be matched without a guess is
+ * held with the reason. Also run when the finance lead answers a decision.
+ */
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import {
   planPayment,
@@ -32,10 +38,10 @@ import { storeFindings } from './findings.js';
 import { contentOf, loadKind, type Loader } from './master-data.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 5: load the bank statement, match each transaction, book it, or
-// record a hold with the reason. Idempotent: a transaction is booked under a
-// unique key and only unbooked transactions are looked at.
-
+/**
+ * How the rows of the bank statement are loaded; a transaction is known by its
+ * id on the statement.
+ */
 const bankLoader: Loader<BankTransactionRecord> = {
   kind: 'bank_transactions',
   validate: validateBankTransaction,
@@ -79,41 +85,70 @@ const bankLoader: Loader<BankTransactionRecord> = {
     ),
 };
 
+/**
+ * A valid invoice as the matching rules see it, with what is still open on it.
+ */
 interface KnownInvoice extends InvoiceToPay {
   invoiceId: string;
   partnerId: string;
-  // What the books still hold for it on receivables or payables, in EUR.
+  /**
+   * What the books still hold for it on receivables or payables, in EUR cents.
+   */
   openEur: Cents;
 }
 
+/** A valid invoice as the query returns it. */
 interface InvoiceRow {
   invoice_no: string;
   invoice_id: string;
   partner_id: string;
   direction: InvoiceDirection;
   currency: string;
+  /** In cents of the invoice's own currency. */
   gross_cents: string;
+  /**
+   * What payments were matched to it so far, in cents of the invoice's own
+   * currency.
+   */
   matched_cents: string;
+  /**
+   * The balance of its lines on receivables or payables, in EUR cents, without
+   * sign.
+   */
   open_eur_cents: string;
+  /** Whether the valid version has a booking that stands. */
   booked: boolean;
 }
 
+/**
+ * A bank transaction without a booking that stands, as the query returns it.
+ */
 interface TransactionRow {
   id: string;
   raw_record_id: string;
   booking_date: IsoDate;
-  // How often it has been booked before (and reversed since).
+  /** How often it has been booked before (and reversed since). */
   bookings: number;
-  // The partner a decision assigned it to, when it names no invoice.
+  /**
+   * The partner a decision assigned it to, when it names no invoice. Null
+   * without such a decision.
+   */
   decided_partner_id: string | null;
   decided_partner_type: PartnerType | null;
+  /**
+   * In cents of the transaction's currency. Above zero: received. Below zero:
+   * paid.
+   */
   amount_cents: string;
   currency: string;
   reference: string | null;
   counterparty_iban: string | null;
 }
 
-// Open: the valid amount less what earlier payments were matched to it.
+/**
+ * The valid invoices by number. Open: the valid amount less what earlier
+ * payments were matched to it.
+ */
 async function loadInvoices(
   sequelize: Sequelize,
   transaction: Transaction,
@@ -151,12 +186,16 @@ async function loadInvoices(
   );
 }
 
+/**
+ * Writes the journal entry for one bank transaction from the lines its posting
+ * rule planned.
+ */
 async function bookTransaction(
   tenantId: string,
   row: TransactionRow,
   ruleId: string,
   lines: PaymentLine[],
-  // Null for a fee.
+  /** Null for a fee. */
   partnerId: string | null,
   invoices: Map<string, KnownInvoice>,
   accountIdByNumber: Map<string, string>,
@@ -198,6 +237,10 @@ async function bookTransaction(
   );
 }
 
+/**
+ * Records why a bank transaction waits, or reopens that hold if it had been
+ * released.
+ */
 function recordHold(
   sequelize: Sequelize,
   tenantId: string,
@@ -222,6 +265,13 @@ function recordHold(
   );
 }
 
+/**
+ * Loads the bank statement and books every transaction that can be matched,
+ * in one transaction of its own. Safe to run again: only transactions
+ * without a booking that stands are looked at, and an entry's key is unique.
+ *
+ * @returns See `matchBankIn`.
+ */
 export function matchBank(
   sequelize: Sequelize,
   tenantId: string,
@@ -231,7 +281,21 @@ export function matchBank(
   );
 }
 
-// The same within a transaction the caller already holds (a decision).
+/**
+ * Loads the bank statement and books every transaction that can be matched,
+ * within a transaction the caller already holds (a decision being applied).
+ * A payment is matched only by the invoice numbers its reference names (see
+ * D59); a payment in a foreign currency is booked at the rate of its booking
+ * date (see D67); a payment without an invoice number goes on the account of
+ * the partner a decision named (see D68). Everything else is held.
+ *
+ * @returns `rows`, `loaded`, `duplicates` and `rejected`: what happened to
+ *   the pending rows of the statement. `matched`: payments booked against
+ *   invoices, also counted per matching rule as `matched_<rule>`.
+ *   `onAccount`: payments booked on a partner's account without an invoice.
+ *   `fees`: bank fees booked. `held`: transactions that wait, also counted
+ *   per reason as `held_<reason>`.
+ */
 export async function matchBankIn(
   sequelize: Sequelize,
   tenantId: string,

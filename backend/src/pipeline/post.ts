@@ -1,3 +1,9 @@
+/**
+ * Stage 4, post: books every valid invoice version that a posting rule can
+ * decide, records a hold where a booking would need a guess, and reverses
+ * the booking of a version that was replaced. Also run when the finance
+ * lead answers a decision.
+ */
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import { cents, type RateE4 } from '../core/money.js';
 import type { IsoDate } from '../core/parse/date.js';
@@ -21,10 +27,10 @@ import {
 import { withTenant } from '../db/tenant.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 4: book valid invoice versions, record a hold where no rule can
-// decide, and reverse the entry of a replaced version. Idempotent: an
-// entry's key is unique and only unbooked versions are looked at.
-
+/**
+ * A valid invoice version without a booking that stands, as the query returns
+ * it.
+ */
 interface VersionToPost {
   version_id: string;
   invoice_id: string;
@@ -32,18 +38,26 @@ interface VersionToPost {
   direction: InvoiceDirection;
   kind: InvoiceKind;
   vat_rate: number;
+  /** Net, VAT and gross are in cents of the invoice's own currency. */
   net_cents: string;
   vat_cents: string;
   gross_cents: string;
   currency: string;
   invoice_date: IsoDate;
   description: string | null;
+  /**
+   * The partner's country as exported or, where the export has none, as
+   * decided. Null when neither is known.
+   */
   partner_country: string | null;
-  // How often the version has been booked before (and reversed since).
+  /** How often the version has been booked before (and reversed since). */
   bookings: number;
 }
 
-// About an invoice version or a bank transaction: one of the two is null.
+/**
+ * A booking that is to be cancelled. It is about an invoice version or a
+ * bank transaction: one of the two ids is null.
+ */
 export interface EntryToReverse {
   entry_id: string;
   entry_date: string;
@@ -51,7 +65,10 @@ export interface EntryToReverse {
   bank_transaction_id: string | null;
 }
 
-// An existing mapping (built in or decided) is never overwritten.
+/**
+ * Stores the built-in expense accounts by description. An existing mapping
+ * (built in or decided) is never overwritten.
+ */
 async function seedBuiltInMappings(
   sequelize: Sequelize,
   tenantId: string,
@@ -74,6 +91,10 @@ async function seedBuiltInMappings(
   }
 }
 
+/**
+ * What the posting rules look up: expense mappings, exchange rates, the chart,
+ * and whether the one-cent decision is made.
+ */
 async function loadContext(
   sequelize: Sequelize,
   accountIdByNumber: Map<string, string>,
@@ -111,7 +132,14 @@ async function loadContext(
   };
 }
 
-// Same lines, sides exchanged, same date: the two cancel exactly.
+/**
+ * Cancels a booking with a reversal entry: the same lines with the sides
+ * exchanged, on the same date, so the two cancel exactly (see D53). The
+ * original entry is not changed.
+ *
+ * @throws When the entry already has a reversal: the reversal's key is
+ *   unique per entry.
+ */
 export async function reverseEntry(
   tenantId: string,
   entry: EntryToReverse,
@@ -153,6 +181,10 @@ export async function reverseEntry(
   );
 }
 
+/**
+ * Writes the journal entry for one invoice version from the lines its posting
+ * rule planned.
+ */
 async function bookEntry(
   tenantId: string,
   version: VersionToPost,
@@ -194,7 +226,10 @@ async function bookEntry(
   );
 }
 
-// With `except`, the hold with that reason stays open.
+/**
+ * Releases the open holds of a version. With `except`, the hold with that
+ * reason stays open.
+ */
 function releaseHolds(
   sequelize: Sequelize,
   versionId: string,
@@ -209,6 +244,13 @@ function releaseHolds(
   );
 }
 
+/**
+ * Books the invoices that can be booked, in one transaction of its own.
+ * Safe to run again: only versions without a booking that stands are looked
+ * at, and an entry's key is unique.
+ *
+ * @returns See `postInvoicesIn`.
+ */
 export function postInvoices(
   sequelize: Sequelize,
   tenantId: string,
@@ -218,7 +260,17 @@ export function postInvoices(
   );
 }
 
-// The same within a transaction the caller already holds (a decision).
+/**
+ * Books the invoices that can be booked, within a transaction the caller
+ * already holds (a decision being applied). First the booking of every
+ * replaced version is reversed; then each valid version without a booking is
+ * booked by its rule, or held with the reason.
+ *
+ * @returns `posted`: invoices booked; `reversed`: bookings of replaced
+ *   versions cancelled; `held`: invoices that wait, also counted per reason
+ *   as `held_<reason>`; `nothing`: invoices with a gross amount of zero,
+ *   which need no booking.
+ */
 export async function postInvoicesIn(
   sequelize: Sequelize,
   tenantId: string,
