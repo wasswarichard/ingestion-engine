@@ -196,3 +196,32 @@ increment logs its own events, and added the rule about row content to
   passed, because it contained the same wrong assumption. The path is now
   taken from the address as the client sent it, with the query string cut
   off, and the unit test's fake request has the two properties differ.
+
+### 11. Parsing: a probed library, dead code, and a report made too early (2026-11-29)
+
+- **Probed before relied on.** Before using the CSV library's line numbers
+  the agent fed it a small file with a value spanning two lines. The
+  library reported the following rows one line too high. The agent counts
+  lines itself from each record's original text, and the test with a
+  multi-line value pins it.
+- **Dead code found by the coverage gate.** The agent wrote a function to
+  strip the byte order mark from UTF-8 text, with a test. The test passed
+  and branch coverage showed 98.78 percent: the branch that strips the mark
+  never ran, because the platform's decoder already removes it. A passing
+  test had been hiding a function that did nothing. The function is
+  removed; the test stays and now documents the decoder's behaviour.
+- **A report made too early.** The agent ran the fix, the documentation
+  edits and the gates as one command, and announced the increment as
+  complete in the same step, before reading the output. The first edit had
+  failed on a text mismatch, so none of the edits had been applied and
+  coverage was still at 98.78 percent. It read the output next, said so,
+  and redid the step. Nothing had been committed. The lesson is the one
+  already in the rules, applied to itself: read a command's result before
+  reporting it.
+- **Checked against the real export, without exposing it.** A throwaway
+  script ran the built functions over all six files and printed counts
+  only: every value in every date, amount, rate and percentage column is
+  accepted, no row has the wrong number of fields, the Windows-1252 file is
+  detected, and the count of rows where net plus VAT differs from gross is
+  28, the same number the Python profiling found. Two independent
+  implementations agree on it.

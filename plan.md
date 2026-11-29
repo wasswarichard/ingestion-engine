@@ -221,7 +221,7 @@ Foundation:
       transaction helper; the integration test harness on real PostgreSQL;
       a tenant-isolation test. Each later increment that changes the schema
       starts with its own migration file, reviewed first.
-- [ ] L1 (written 2026-11-29, in review) Logging (added 2026-11-29 at the owner's request, placed after B1
+- [x] L1 (677eba2, pull request 5 merged 2026-11-29) Logging (added 2026-11-29 at the owner's request, placed after B1
       so that every later increment logs its own events): one logger for
       the application, JSON lines in the container and readable lines in
       development; start-up, database connection and applied migrations;
@@ -230,7 +230,7 @@ Foundation:
       export row; SQL logging stays off unless asked for, and then without
       bound values. From B3 on, each run and stage logs start, finish with
       counts, and failure with the reason.
-- [ ] B2 Core parsing: German and ISO dates, German numbers to cents, bank
+- [ ] B2 (written 2026-11-29, in review) Core parsing: German and ISO dates, German numbers to cents, bank
       amount strings to cents, rates to scaled integers, CSV dialects and
       encodings; money and rounding. Unit tests for every case.
 - [ ] B3 Land: register files by hash, store raw rows with line numbers;

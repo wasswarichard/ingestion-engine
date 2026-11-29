@@ -24,7 +24,8 @@ merged; this section is updated with each one.
 | One command: `docker compose up --build` | done |
 | Database connection, migration runner, first migration, tenant isolation | done |
 | Logging: JSON lines, one per request, start-up and migrations | done |
-| Landing, parsing, validation, invoice versions | planned (B2 to B5) |
+| Reading values: dates, amounts, rates, encodings, CSV | done |
+| Landing, validation, invoice versions | planned (B3 to B5) |
 | Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |
