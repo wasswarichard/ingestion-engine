@@ -35,7 +35,8 @@ merged; this section is updated with each one.
 | Reports (trial balance, open items by age, quality, lineage to file and line) and the generated [results](docs/results.md) | done |
 | API: loads, books, open items, quality, lineage, decisions; two roles, validated input, typed errors, readiness | done |
 | Interface, overview: loads with their stages, start and retry, what loaded, what waits (Mantine) | done |
-| Interface: books, open items, lineage, decisions | planned (U2, U3) |
+| Interface, books: trial balance, an account's lines, open items by age, an invoice's path to file and line; paged lists | done |
+| Interface: decisions | planned (U3) |
 
 ## Who it is for
 

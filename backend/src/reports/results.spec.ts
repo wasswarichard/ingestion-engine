@@ -21,6 +21,7 @@ const EMPTY_SIDE = {
   totalCents: 0,
   byBucket: { not_due: 0, '1_30': 0, '31_60': 0, '61_90': 0, over_90: 0 },
   partners: 0,
+  count: 0,
   items: [],
 };
 

@@ -337,7 +337,7 @@ What the finance lead sees:
 - [x] U1 UI shell and overview: run status per stage, what loaded, what did
       not, what waits; loading, error and empty states; the failed-run
       banner.
-- [ ] U2 Books and open items, with click-through from a total to journal
+- [x] U2 Books and open items, with click-through from a total to journal
       lines to the source row and its `file:line`. With it (owner,
       2026-11-29): `react-router-dom` for the views;
       one pagination component (page and size in the address, a ceiling

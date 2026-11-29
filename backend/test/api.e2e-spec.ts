@@ -291,6 +291,58 @@ describe('the API', { timeout: 30_000 }, () => {
       });
     });
 
+    it('gives one page of one side, with the totals of everything', async () => {
+      const response = await get(
+        '/books/open-items?asOf=2026-06-15&side=receivable&limit=1&offset=1',
+      );
+
+      const body = response.body as {
+        receivables: {
+          count: number;
+          totalCents: number;
+          items: { invoiceNo: string | null }[];
+        };
+        payables: { count: number; totalCents: number; items: unknown[] };
+      };
+      expect(body.receivables).toMatchObject({ count: 2, totalCents: 118000 });
+      // The second of the two: the first is the credit of the other partner.
+      expect(body.receivables.items.map((item) => item.invoiceNo)).toEqual([
+        'RE-2026-00002',
+      ]);
+      expect(body.payables).toMatchObject({ count: 1, totalCents: 11900 });
+      expect(body.payables.items).toEqual([]);
+    });
+
+    it('gives the first 25 of a side when no size is named, and everything when no side is', async () => {
+      const side = (await get('/books/open-items?side=payable')).body as {
+        payables: { items: unknown[] };
+        receivables: { items: unknown[] };
+      };
+      const all = (await get('/books/open-items')).body as {
+        payables: { items: unknown[] };
+        receivables: { items: unknown[]; count: number };
+      };
+
+      expect(side.payables.items).toHaveLength(1);
+      expect(side.receivables.items).toEqual([]);
+      expect(all.receivables.items).toHaveLength(all.receivables.count);
+      expect(all.payables.items).toHaveLength(1);
+    });
+
+    it.each([
+      ['side=both', 'side'],
+      ['side=payable&limit=0', 'limit'],
+      ['side=payable&limit=101', 'limit'],
+      ['side=payable&offset=-1', 'offset'],
+    ])('refuses ?%s, naming the field', async (query, field) => {
+      const response = await get(`/books/open-items?${query}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        error: { code: 'validation_error', details: [{ path: field }] },
+      });
+    });
+
     it.each([['15.06.2026'], ['2026-02-30'], ['2026-6-15'], ['']])(
       'refuses %j as a day, naming the field',
       async (asOf) => {

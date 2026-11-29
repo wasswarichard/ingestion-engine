@@ -6,10 +6,12 @@ import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import type { Load } from '../schemas/loads.ts'
 import type { Quality } from '../schemas/quality.ts'
 import { theme } from '../theme.ts'
+import { AddressProbe } from './AddressProbe.tsx'
 
 /** One recorded call to the fake API. */
 export interface Call {
@@ -60,14 +62,31 @@ export function fakeApi(routes: Record<string, Route>): Call[] {
 /** An answer that never arrives. */
 export const never = () => new Promise<never>(() => {})
 
-/** Renders inside the theme, with a fresh query client. */
-export function renderWithClient(ui: ReactNode) {
+/** What a rendered screen lets a test look at besides the page. */
+export interface Rendered {
+  /** The address the screen is at now: path and search. */
+  address: () => string
+}
+
+/**
+ * Renders inside the theme and a router, with a fresh query client.
+ *
+ * @param at The address the screen starts at.
+ */
+export function renderWithClient(ui: ReactNode, at = '/'): Rendered {
   const queryClient = new QueryClient()
-  return render(
+  let address = at
+  render(
     <MantineProvider theme={theme}>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[at]}>
+          <AddressProbe report={(now) => (address = now)} />
+          {ui}
+        </MemoryRouter>
+      </QueryClientProvider>
     </MantineProvider>,
   )
+  return { address: () => address }
 }
 
 /** A load, done unless said otherwise. */

@@ -121,7 +121,16 @@ export class OpenSideDto {
   @ApiProperty({ description: 'How many partners have something open.' })
   partners!: number;
 
-  @ApiProperty({ type: [OpenItemDto] })
+  @ApiProperty({
+    description: 'How many open items the side has, whatever `items` holds.',
+  })
+  count!: number;
+
+  @ApiProperty({
+    type: [OpenItemDto],
+    description:
+      'All of them, or, when a page of one side was asked for, that page; empty for the other side.',
+  })
   items!: OpenItemDto[];
 }
 
