@@ -24,11 +24,11 @@ TypeScript, Node.js, React and PostgreSQL.
 ## D02 — NestJS on the server (2026-11-29)
 
 - **Reason:** neither the brief nor the job description names a framework.
-  NestJS is the one I have run in earlier projects, so I can defend it line
-  by line; its modules give each concern (imports, books, decisions,
-  reports) a visible boundary.
-- **Rejected:** Fastify alone. Less framework to explain, but less familiar
-  to me, and structure would have to be invented.
+  NestJS is the one I know best, so I can defend it line by line; its
+  modules give each concern (imports, books, decisions, reports) a
+  visible boundary.
+- **Rejected:** Fastify alone. Less framework to explain, but the
+  structure would have to be invented.
 - **Limit set:** decorators only where the framework needs them. Every
   accounting rule is a plain function that imports neither NestJS nor the
   ORM.
@@ -1377,9 +1377,9 @@ read with one small hook. The role is sent with every call in `x-role`.
 At the owner's request, after a first version in plain HTML and CSS.
 Mantine 8 with its PostCSS preset; one theme in `theme.ts`; Tabler icons.
 
-- **Reason:** it is the component library the owner knows best, so the
-  walkthrough is in familiar code; and tables, badges, alerts and a
-  responsive grid come tested and accessible instead of hand-written.
+- **Reason:** tables, badges, alerts and a responsive grid come tested
+  and accessible instead of hand-written, and one theme keeps the
+  screens consistent.
 - **Conventions:** the theme is the one place for colours and sizes; an
   `ErrorState` (a failure, with Retry) is a different component from
   `NoDataFound` (a legitimately empty result), so the two can never be
