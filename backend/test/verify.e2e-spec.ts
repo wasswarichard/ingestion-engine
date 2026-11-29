@@ -216,6 +216,7 @@ describe('verifying an export', () => {
         ['Every bank transaction is booked once, or held', true],
         ['The bank account in the books agrees with the statement', true],
         ['Every matched payment is booked in full', true],
+        ['An invoice paid in full has nothing left open in the books', true],
         ['Everything that waits for a decision has one', true],
         ['Every line on receivables or payables names its partner', true],
       ]);
@@ -357,6 +358,27 @@ describe('verifying an export', () => {
         ]);
       });
 
+      it('finds a paid invoice with something left on it', async () => {
+        await corrupt([
+          `INSERT INTO journal_line
+             (tenant_id, entry_id, line_no, account_id, debit_cents, credit_cents, partner_id, invoice_id)
+           SELECT $1, e.id, n.line_no, a.id, n.debit, n.credit,
+                  CASE WHEN a.number = '1200' THEN i.partner_id END,
+                  CASE WHEN a.number = '1200' THEN i.id END
+           FROM invoice i
+           JOIN invoice_version v ON v.invoice_id = i.id
+           JOIN journal_entry e ON e.invoice_version_id = v.id
+           JOIN (VALUES (8, '1200', 5, 0), (9, '4400', 0, 5))
+             AS n (line_no, number, debit, credit) ON true
+           JOIN account a ON a.number = n.number
+           WHERE i.invoice_no = 'RE-2026-00001'`,
+        ]);
+
+        expect(await failing()).toEqual([
+          'An invoice paid in full has nothing left open in the books',
+        ]);
+      });
+
       it('finds a reversal that is not the mirror of its entry', async () => {
         await corrupt([
           `INSERT INTO journal_entry (tenant_id, entry_date, rule_id, invoice_version_id, idempotency_key, reverses_id)
@@ -409,7 +431,7 @@ describe('verifying an export', () => {
         'base',
         'delta-2026-10-31',
       ]);
-      expect(report.checks).toHaveLength(13);
+      expect(report.checks).toHaveLength(14);
       expect(report.checks.at(-1)).toEqual({
         name: 'Loading everything a second time changes nothing',
         ok: true,
@@ -480,13 +502,13 @@ describe('verifying an export', () => {
         '  land     files 5, rows 17, filesAlreadyLanded 0',
       );
       expect(lines.filter((line) => line.startsWith('  PASS  '))).toHaveLength(
-        13,
+        14,
       );
       expect(lines).toContain('  PASS  Every journal entry balances');
       expect(lines).toContain(
         '        3 entries; debits 2,594.00, credits 2,594.00',
       );
-      expect(lines.at(-1)).toBe('Result: all 13 checks passed');
+      expect(lines.at(-1)).toBe('Result: all 14 checks passed');
     });
 
     it('prints the failure and returns 1', async () => {

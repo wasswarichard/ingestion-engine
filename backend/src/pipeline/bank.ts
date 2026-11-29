@@ -4,20 +4,25 @@ import {
   type InvoiceToPay,
   type PaymentPlan,
 } from '../core/matching/payment.js';
-import { cents, type Cents } from '../core/money.js';
+import { cents, type Cents, type RateE4 } from '../core/money.js';
+import type { IsoDate } from '../core/parse/date.js';
 import {
   planPaymentPosting,
+  type ForeignPayment,
   type PaymentLine,
 } from '../core/posting/payment.js';
+import { rateLookup } from '../core/posting/rates.js';
 import {
   validateBankTransaction,
   type BankTransactionRecord,
 } from '../core/validate/bank-transaction.js';
 import { finding } from '../core/validate/issue.js';
 import type { InvoiceDirection } from '../core/validate/invoice.js';
+import type { PartnerType } from '../core/validate/partner.js';
 import {
   Account,
   BankTransaction,
+  FxRate,
   JournalEntry,
   JournalLine,
   PaymentMatch,
@@ -77,6 +82,8 @@ const bankLoader: Loader<BankTransactionRecord> = {
 interface KnownInvoice extends InvoiceToPay {
   invoiceId: string;
   partnerId: string;
+  // What the books still hold for it on receivables or payables, in EUR.
+  openEur: Cents;
 }
 
 interface InvoiceRow {
@@ -87,13 +94,19 @@ interface InvoiceRow {
   currency: string;
   gross_cents: string;
   matched_cents: string;
+  open_eur_cents: string;
   booked: boolean;
 }
 
 interface TransactionRow {
   id: string;
   raw_record_id: string;
-  booking_date: string;
+  booking_date: IsoDate;
+  // How often it has been booked before (and reversed since).
+  bookings: number;
+  // The partner a decision assigned it to, when it names no invoice.
+  decided_partner_id: string | null;
+  decided_partner_type: PartnerType | null;
   amount_cents: string;
   currency: string;
   reference: string | null;
@@ -110,6 +123,10 @@ async function loadInvoices(
             c.currency, c.gross_cents,
             coalesce((SELECT sum(m.amount_cents) FROM payment_match m
                       WHERE m.invoice_id = i.id), 0) AS matched_cents,
+            coalesce((SELECT abs(sum(l.debit_cents) - sum(l.credit_cents))
+                      FROM journal_line l JOIN account a ON a.id = l.account_id
+                      WHERE l.invoice_id = i.id
+                        AND a.number IN ('1200', '3300')), 0) AS open_eur_cents,
             EXISTS (SELECT 1 FROM journal_entry e
                     WHERE e.invoice_version_id = c.id
                       AND e.reverses_id IS NULL
@@ -127,6 +144,7 @@ async function loadInvoices(
         direction: row.direction,
         currency: row.currency,
         open: cents(Number(row.gross_cents) - Number(row.matched_cents)),
+        openEur: cents(Number(row.open_eur_cents)),
         booked: row.booked,
       },
     ]),
@@ -152,7 +170,8 @@ async function bookTransaction(
       invoiceVersionId: null,
       bankTransactionId: row.id,
       reversesId: null,
-      idempotencyKey: `bank-transaction:${row.id}`,
+      // Numbered: a transaction is booked again after a decision changed.
+      idempotencyKey: `bank-transaction:${row.id}#${row.bookings + 1}`,
     },
     { transaction },
   );
@@ -164,10 +183,11 @@ async function bookTransaction(
       accountId: accountIdByNumber.get(line.account) as string,
       debitCents: line.side === 'debit' ? String(line.cents) : '0',
       creditCents: line.side === 'credit' ? String(line.cents) : '0',
-      originalCurrency: null,
-      originalCents: null,
-      fxRateE4: null,
-      fxRateDate: null,
+      originalCurrency: line.original?.currency ?? null,
+      originalCents:
+        line.original === null ? null : String(line.original.cents),
+      fxRateE4: line.original?.rate.rate ?? null,
+      fxRateDate: line.original?.rate.rateDate ?? null,
       partnerId: line.openItem ? partnerId : null,
       invoiceId:
         line.invoiceNo === null
@@ -224,6 +244,7 @@ export async function matchBankIn(
     duplicates: loaded.duplicates,
     rejected: loaded.rejected,
     matched: 0,
+    onAccount: 0,
     fees: 0,
     held: 0,
   };
@@ -236,14 +257,39 @@ export async function matchBankIn(
     accounts.map((account) => [account.number, account.id]),
   );
   const invoices = await loadInvoices(sequelize, transaction);
+  const rates = await FxRate.findAll({ transaction });
+  const rateFor = rateLookup(
+    rates.map((rate) => ({
+      rateDate: rate.rateDate as IsoDate,
+      currency: rate.currency,
+      rate: rate.rateE4 as RateE4,
+    })),
+  );
+  const [fx] = await sequelize.query<{ account: string }>(
+    `SELECT choice->>'account' AS account FROM decision
+     WHERE subject_key = 'fx_difference_account' AND status = 'decided'`,
+    { type: QueryTypes.SELECT, transaction },
+  );
+  const differenceAccount = fx?.account ?? null;
 
+  // Pending: no booking that still stands.
   const pending = await sequelize.query<TransactionRow>(
     `SELECT t.id, t.raw_record_id, t.booking_date, t.amount_cents,
-              t.currency, t.reference, t.counterparty_iban
-       FROM bank_transaction t
-       WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
-                         WHERE e.bank_transaction_id = t.id)
-       ORDER BY t.booking_date, t.tx_id`,
+            t.currency, t.reference, t.counterparty_iban,
+            (SELECT count(*) FROM journal_entry b
+             WHERE b.bank_transaction_id = t.id
+               AND b.reverses_id IS NULL)::int AS bookings,
+            p.id AS decided_partner_id, p.type AS decided_partner_type
+     FROM bank_transaction t
+     LEFT JOIN decision d ON d.subject_key = 'payment:' || t.tx_id
+                         AND d.status = 'decided'
+     LEFT JOIN partner p ON p.partner_no = d.choice->>'partnerNo'
+     WHERE NOT EXISTS (
+       SELECT 1 FROM journal_entry e
+       WHERE e.bank_transaction_id = t.id AND e.reverses_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                         WHERE r.reverses_id = e.id))
+     ORDER BY t.booking_date, t.tx_id`,
     { type: QueryTypes.SELECT, transaction },
   );
 
@@ -257,11 +303,27 @@ export async function matchBankIn(
         counterpartyIban: row.counterparty_iban,
       },
       (invoiceNo) => invoices.get(invoiceNo),
+      {
+        foreignCurrency: differenceAccount !== null,
+        onAccount: row.decided_partner_type,
+      },
     );
 
     if (plan.kind !== 'hold') {
-      const posting = planPaymentPosting(amount, plan, (account) =>
-        accountIdByNumber.has(account),
+      const foreign: ForeignPayment | null =
+        row.currency === 'EUR'
+          ? null
+          : {
+              currency: row.currency,
+              rate: rateFor(row.currency, row.booking_date),
+              differenceAccount: differenceAccount as string,
+              invoice: (invoiceNo) => invoices.get(invoiceNo) as KnownInvoice,
+            };
+      const posting = planPaymentPosting(
+        amount,
+        plan,
+        (account) => accountIdByNumber.has(account),
+        foreign,
       );
       if (posting.kind === 'hold') {
         plan = posting;
@@ -275,15 +337,17 @@ export async function matchBankIn(
           row,
           posting.ruleId,
           posting.lines,
-          first?.partnerId ?? null,
+          first?.partnerId ?? row.decided_partner_id,
           invoices,
           accountIdByNumber,
           transaction,
         );
         if (plan.kind === 'fee') {
           counts.fees += 1;
+        } else if (plan.kind === 'on_account') {
+          counts.onAccount += 1;
         } else {
-          for (const allocation of plan.allocations) {
+          for (const [index, allocation] of plan.allocations.entries()) {
             const invoice = invoices.get(allocation.invoiceNo) as KnownInvoice;
             await PaymentMatch.create(
               {
@@ -297,6 +361,10 @@ export async function matchBankIn(
             );
             // A later transaction in this run sees what is left.
             invoice.open = cents(invoice.open - allocation.cents);
+            // Line 1 is the bank; the allocations follow in order.
+            invoice.openEur = cents(
+              invoice.openEur - posting.lines[index + 1].cents,
+            );
           }
           counts.matched += 1;
           add(`matched_${plan.ruleId}`);

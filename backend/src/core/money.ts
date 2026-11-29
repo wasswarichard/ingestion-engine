@@ -118,6 +118,11 @@ export function convertToEur(amount: Cents, rate: RateE4): Cents {
   return divideRounded(amount, RATE_SCALE, rate);
 }
 
+// `part` of `whole`, of an amount: what a part payment settles.
+export function shareOf(amount: Cents, part: Cents, whole: Cents): Cents {
+  return divideRounded(amount, part, whole);
+}
+
 export function vatOn(net: Cents, ratePercent: number): Cents {
   return divideRounded(net, ratePercent, 100);
 }

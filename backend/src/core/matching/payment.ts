@@ -1,5 +1,6 @@
 import { cents, type Cents } from '../money.js';
 import type { InvoiceDirection } from '../validate/invoice.js';
+import type { PartnerType } from '../validate/partner.js';
 import { referencedInvoices } from './reference.js';
 
 const BOOK_CURRENCY = 'EUR';
@@ -11,6 +12,14 @@ export interface PaymentToMatch {
   currency: string;
   reference: string | null;
   counterpartyIban: string | null;
+}
+
+// What the finance lead has decided so far.
+export interface MatchingAnswers {
+  // Whether payments in a foreign currency can be booked.
+  foreignCurrency: boolean;
+  // The partner a payment without an invoice number belongs to, if decided.
+  onAccount: PartnerType | null;
 }
 
 export interface InvoiceToPay {
@@ -30,6 +39,8 @@ export type PaymentPlan =
       excess: Cents;
     }
   | { kind: 'fee' }
+  // Not for an invoice: it goes to the partner's account as it is.
+  | { kind: 'on_account'; partnerType: PartnerType }
   | { kind: 'hold'; reason: string; detail: Record<string, string> };
 
 function hold(
@@ -44,6 +55,7 @@ function hold(
 export function planPayment(
   payment: PaymentToMatch,
   invoiceByNo: (invoiceNo: string) => InvoiceToPay | undefined,
+  answers: MatchingAnswers,
 ): PaymentPlan {
   const { numbers, exact } = referencedInvoices(payment.reference);
   if (numbers.length === 0) {
@@ -51,11 +63,22 @@ export function planPayment(
       payment.amount < 0 &&
       payment.counterpartyIban === null &&
       FEE_REFERENCES.includes((payment.reference ?? '').trim());
-    return isFee ? { kind: 'fee' } : hold('no_invoice_reference');
+    if (isFee) {
+      return { kind: 'fee' };
+    }
+    if (answers.onAccount === null) {
+      return hold('no_invoice_reference');
+    }
   }
-  if (payment.currency !== BOOK_CURRENCY) {
-    // The chart has no account for exchange-rate differences yet.
+  if (payment.currency !== BOOK_CURRENCY && !answers.foreignCurrency) {
+    // Where the exchange-rate difference goes is not decided yet.
     return hold('foreign_currency_payment', { currency: payment.currency });
+  }
+  if (numbers.length === 0) {
+    return {
+      kind: 'on_account',
+      partnerType: answers.onAccount as PartnerType,
+    };
   }
 
   const paid = cents(Math.abs(payment.amount));

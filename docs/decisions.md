@@ -884,3 +884,65 @@ failed. Built in B9.
   Redis, as they use a real database.
 - **Unchanged:** safety does not depend on the queue. Every stage is
   idempotent, so a job that runs twice changes nothing.
+
+## D67 — A dollar payment is booked at the rate of its day; the difference goes where the finance lead says (2026-11-29)
+
+A payment in a foreign currency is converted at the rate of its booking
+date (the last rate on or before it). The invoice is settled at the EUR
+amount it was booked at; the difference is one line on an account the
+finance lead chooses once, for all such payments. A part payment settles
+its share of the booked amount; the last payment takes what is left, so
+the invoice closes to the cent. The rule id ends in `+FX`.
+
+- **Reason:** the chart has no account for exchange-rate differences, and
+  choosing one is not ours to do. Without the difference line the invoice
+  would stay open by a few euros for ever.
+- **No proposal:** two accounts of the chart are equally arguable (6300,
+  6855), and the proper ones (SKR04 4840 and 6880) are missing. The answer
+  must be an expense account of the chart; a gain is a credit on it.
+- **Limit, stated to the finance lead:** the statement gives dollars on a
+  EUR account and not what the bank credited. The EUR amount is our
+  conversion at the reference rate, not the bank's.
+- **On the real export:** 38 payments booked, 36 with a difference; net a
+  loss of 2,484.31.
+- **Checked:** `verify` works the EUR value out again from the rate table,
+  and fails if an invoice paid in full has anything left open in the books.
+- **Rejected:** adding accounts to the customer's chart ourselves; a
+  separate entry for the difference (two entries for one fact).
+
+## D68 — A payment without an invoice number goes on a partner's account, by decision (2026-11-29)
+
+Each of the 33 is one decision: whose is it? The answer books the payment
+on that partner (receivables for a customer, payables for a supplier)
+without an invoice, rule `PAY-ACCT`. A partner is proposed only when the
+statement's name, which often lacks the legal form, fits exactly one
+partner: 15 of 33.
+
+- **Reason:** none comes from a known account and none has the amount of
+  an open invoice, so no rule can place them, and the chart has no account
+  for unidentified payments.
+- **Not offered:** assigning it to an invoice. Nothing in the data
+  supports one; setting a partner's credit against an invoice is a later
+  step and not part of the migration.
+- **Changed answer:** the booking is reversed and made again for the other
+  partner, through the same matching step.
+
+## D69 — Four kinds of decision book nothing (2026-11-29)
+
+Overpayments (one decision for all; keep as credit, or refund), an
+invoice reduced after it was paid in full (one each; the same two
+answers), the partner listed twice (which record stands for both, or
+neither), and the partner without a country.
+
+- **Reason:** the facts are already in the books or in the master data.
+  What is open is what the finance lead will do about them, and the
+  reports need the answer.
+- **One decision for all overpayments** because all are the same 10.00
+  and an afternoon is short. A later overpayment falls under the same
+  answer; the decision's evidence shows the new count while it is open.
+- **The partner rows stay as exported.** A merge sets `merged_into_id`
+  (a column made for it, not part of the exported content); the country
+  lives in the decision and is read from there when a zero-rated invoice
+  is booked. Loading the partner file again therefore finds no change.
+- **A changed country** reverses the zero-rated bookings of that partner
+  and books them again under the rule of the new country.
