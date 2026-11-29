@@ -36,6 +36,10 @@ file is wrong: tell me, then follow the case study.
   outcome of each finding (rule, decision or note). It is the spec of the
   data's problems; a finding without a count is not a finding, and equal
   counts are not proof that two findings are the same rows.
+- `docs/design.md` — the data model, the stages, the posting and matching
+  rules with their ids, what waits for a decision, and how a run fails and
+  resumes. Build what it says; if it turns out wrong, change it in the same
+  increment and log the decision.
 - `plan.md` — where we are and what is next.
 
 Agent F's files (`requirements/`, `export/`) are **never edited**. The engine
@@ -287,7 +291,9 @@ Do not ask; apply the rule.
   design document as: suggest, human approves, the approval becomes a stored
   rule, the rule is what posts.
 - **Unsure is a first-class result.** A match or posting is `certain`
-  (a rule with no ambiguity), `proposed` (needs a decision) or `unmatched`.
+  (a rule with no ambiguity) or it waits for a decision. What waits is not
+  booked, not even with the proposal, and is shown as waiting; applying the
+  decision books it through the same idempotent Post and Match steps.
   Never guess to make a number look complete.
 - **The chart of accounts is the customer's.** Post only to accounts in
   `chart_of_accounts.csv`. When the chart has no account for something the

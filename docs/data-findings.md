@@ -136,9 +136,10 @@ outgoing payments incoming ones.
 | Two invoices, amount equals their sum | 19 | | Rule: matched, certain. |
 | Amount is exactly half of the invoice | 55 | TX000110 `:166` | Rule: payment booked, the other half stays open (Q2). |
 | Amount is exactly 10.00 more than the invoice | 18 | TX000225 `:1026` | Decision (Q3). |
-| Invoice was reduced by the second export after it had been paid | 5 | RE-2026-00194 | Decision (Q1). |
+| Invoice was reduced by the second export after it had been paid in full | 4 | RE-2026-00194 | Decision (Q1). |
+| Invoice was reduced by the second export after half of it had been paid | 1 | RE-2026-00098 | Rule: still a partial payment; less remains open. |
 
-1,202 + 19 + 55 + 18 + 5 = 1,299. Five payments are dated before their
+1,202 + 19 + 55 + 18 + 4 + 1 = 1,299. Five payments are dated before their
 invoice's date: a warning, not a reason to refuse the match.
 
 ### 4.3 Transactions that name no invoice (63)
@@ -176,9 +177,10 @@ unpaid. The order of the two rows in the file varies, so position decides
 nothing. **Rule:** the `corrected` row replaces the `open` row.
 The second export is different: its 5 corrections lower the amount by 10
 percent, and by then 4 of the invoices had been paid in full at the old
-amount and 1 at half of it. **Decision:** after the correction these
-customers have paid more than they owe; the finance lead decides what
-happens to the difference.
+amount and 1 at half of it. **Decision** for the 4: after the correction
+these customers have paid more than they owe, and the finance lead decides
+what happens to the difference. The fifth needs none: half of the old
+amount is still less than the new one, so it stays a partial payment.
 
 **Q2. Are underpayments cash discounts or partial payments?**
 Partial payments. All 55 are exactly half of the invoice (34 to the cent,
@@ -253,7 +255,7 @@ so the bank total still adds up.
 | Country of the partner without one | 1 |
 | The cent between net, VAT and gross | 1, covering 28 rows |
 | Account for five supplier descriptions | 5, covering 141 invoices |
-| Invoices reduced after they were paid | 5 |
+| Invoices reduced after they were paid in full | 4 |
 | Overpayments of 10.00 | 18, or 1 for all |
 | Exchange-rate differences on USD payments | 1, covering 38 payments |
 | Payments that name no invoice | 33 |

@@ -123,3 +123,15 @@ I first told the agent to merge pull requests itself, then took it back:
 the agent opens them, I merge. Its merge attempt on the first pull request
 had already failed harmlessly because I was merging it on GitHub at the
 same moment. The rule in `CLAUDE.md` is back to "never merge".
+
+### 8. A count in the findings was one too high (2026-11-29)
+
+The findings said five invoices were "reduced after they were paid" and
+listed five decisions. Writing the design, the agent worked through what
+each of the five would do to the books and found that one of them had only
+been half paid: after the reduction less remains open, and nobody has to
+decide anything. Four decisions, not five. Corrected in
+`docs/data-findings.md` in the same pull request as the design.
+
+How it was caught: by having to say, case by case, which entries would be
+booked. A count in a table did not force that; a posting rule did.

@@ -87,8 +87,8 @@ requirements/   the task as Agent F wrote it (never edited)
 export/         the customer's export; only its README is in Git
 backend/        NestJS API and, from increment B1, the import pipeline
 frontend/       React application for the finance lead
-docs/           customer document, data findings, decisions, agent log;
-                later: design, results
+docs/           customer document, data findings, design, decisions,
+                agent log; later: results
 CLAUDE.md       the working agreement the coding agent follows
 plan.md         the increments, their order and their state
 ```
@@ -204,7 +204,7 @@ was caught is written down as it happens in
 | Asked for | Where |
 | --- | --- |
 | Customer document | [docs/customer.md](docs/customer.md) |
-| Design document | `docs/design.md` (D3, finished in Z1) |
+| Design document | [docs/design.md](docs/design.md) (first version; finished in Z1) |
 | Working system with tests | this repository |
 | Decision log | [docs/decisions.md](docs/decisions.md) |
 | Agent log | [docs/agent-log.md](docs/agent-log.md), [CLAUDE.md](CLAUDE.md), [plan.md](plan.md) |

@@ -114,6 +114,15 @@ a decision. The questions as first asked:
 
 ## 3. Design (names are mine; settled in D3, may change there)
 
+**Since D3 the reference is `docs/design.md`.** Three things it settles
+beyond the outline below: a run loads one *batch* (the first export's five
+files, then each delta file, started by the finance lead); what needs a
+decision is not booked with a guess but waits, and a few decisions unlock
+many bookings (5 mapping decisions unlock 141 supplier invoices, 1 unlocks
+28 one-cent rows, 1 unlocks 38 USD payments); the pipeline runs as a
+background worker inside the backend process, with run state in a table
+and an advisory lock per tenant.
+
 - **Stack:** TypeScript on Node 24; PostgreSQL 16; NestJS 12 (ESM);
   Sequelize 6 (`sequelize-typescript`) with hand-written migrations in
   `backend/migrations/` run by umzug; React 19 with Vite; Vitest and oxlint
@@ -195,10 +204,10 @@ Before the build (the customer document is due "before you build"):
 - [x] D1 (0936981, pull request 1 merged 2026-11-29) `docs/customer.md`: press release and FAQ, one to two pages. Who
       the finance lead is, what they see and do on day one and on the day
       the second export arrives, the questions they and the tax advisor ask.
-- [ ] D2 (written 2026-11-29, in review) `docs/data-findings.md`: section 1 with file and line references
+- [x] D2 (ef12530, pull request 2 merged 2026-11-29) `docs/data-findings.md`: section 1 with file and line references
       and counts, and Q1 to Q8 answered from the data or marked "decision
       for the finance lead".
-- [ ] D3 `docs/design.md`, first version: data model, pipeline, rules,
+- [ ] D3 (written 2026-11-29, in review) `docs/design.md`, first version: data model, pipeline, rules,
       alternatives rejected (Prisma and generated migrations, plain SQL
       without an ORM, SQLite, a model for matching, updating rows in place,
       a queue service). Finished in Z1.
@@ -232,10 +241,13 @@ The books:
 - [ ] B7 Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
       and T5 as proposals; bank total invariant; open items equal 1200 and
       3300.
-- [ ] B8 Decisions: the queue, evidence, preview, apply in one transaction,
-      stored rule reused on the next run; applying twice is a no-op.
-- [ ] B9 Runs: stage status, advisory lock, resume; kill-between-stages
-      test; two-starts-at-once test; the failure message.
+- [ ] B8 Decisions: the queue, evidence, preview, apply in one transaction
+      (store the choice, then Post and Match for what it unlocks), stored
+      rule reused on the next run; applying twice is a no-op.
+- [ ] B9 Runs: batches (the first export, then each delta on request),
+      the background worker, stage status, advisory lock, resume;
+      kill-between-stages test; two-starts-at-once test; the failure
+      message.
 - [ ] B10 Reports: trial balance, open items with ageing, quality summary,
       lineage query; `docs/results.md` generated from the database.
 
