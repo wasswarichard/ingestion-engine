@@ -312,6 +312,37 @@ describe('planPayment', () => {
       ).toEqual({ kind: 'fee' });
     });
 
+    it.each([
+      ['RE-2026-09999', 119000, 'unknown_invoice'],
+      ['ER-L00101-00001', 11900, 'direction_does_not_fit'],
+      ['RE-2026-00001 RE-2026-00002', 100, 'amounts_do_not_add_up'],
+    ])(
+      'puts a payment that names %s and cannot pay it on the account it was assigned to',
+      (reference, amount, reason) => {
+        expect(plan(payment(amount, reference))).toMatchObject({
+          kind: 'hold',
+          reason,
+        });
+        expect(
+          plan(payment(amount, reference), INVOICES, {
+            foreignCurrency: false,
+            onAccount: 'customer',
+          }),
+        ).toEqual({ kind: 'on_account', partnerType: 'customer' });
+      },
+    );
+
+    it('does not put a payment on account while its invoice only waits', () => {
+      const invoices = { 'RE-2026-00001': outgoing(119000, { booked: false }) };
+
+      expect(
+        plan(payment(119000, 'RE-2026-00001'), invoices, {
+          foreignCurrency: false,
+          onAccount: 'customer',
+        }),
+      ).toMatchObject({ kind: 'hold', reason: 'invoice_not_booked' });
+    });
+
     it('keeps an assigned payment in a foreign currency waiting for that answer', () => {
       expect(
         plan(payment(65046, 'Rechnung', { currency: 'USD' }), INVOICES, {

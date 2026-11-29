@@ -43,7 +43,11 @@ interface RawRecord {
  */
 export type CsvResult =
   | { ok: true; table: CsvTable }
-  | { ok: false; reason: 'empty_file' | 'unreadable'; detail: string };
+  | {
+      ok: false;
+      reason: 'empty_file' | 'unreadable' | 'duplicate_column';
+      detail: string;
+    };
 
 /**
  * Tells whether a file separates its fields with semicolons or commas:
@@ -98,6 +102,18 @@ export function parseCsv(text: string): CsvResult {
   }
 
   const header = records[0].record.map((name) => name.trim());
+  const repeated = header.findIndex(
+    (name, index) => header.indexOf(name) !== index,
+  );
+  if (repeated !== -1) {
+    // Positions, not names: a header can be anything, and a message never
+    // quotes the file (see D38).
+    return {
+      ok: false,
+      reason: 'duplicate_column',
+      detail: `column ${repeated + 1} has the same name as column ${header.indexOf(header[repeated]) + 1}`,
+    };
+  }
   const rows: CsvRow[] = [];
   // A quoted field can contain line breaks, so a record can span lines.
   let lineNo = 1 + 1 + lineBreaksIn(withoutLineEnding(records[0].raw));

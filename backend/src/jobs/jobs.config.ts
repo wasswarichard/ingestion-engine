@@ -24,6 +24,10 @@ export interface JobsConfig {
     port: number;
     username?: string;
     password?: string;
+    /** The numbered database, when the address names one. */
+    db?: number;
+    /** Present when the address is `rediss://`: the connection is encrypted. */
+    tls?: Record<string, never>;
   };
   /** Keys of this application in Redis start with it. */
   prefix: string;
@@ -71,8 +75,17 @@ export function jobsConfig(env: NodeJS.ProcessEnv = process.env): JobsConfig {
     connection: {
       host: url.hostname,
       port: positive(url.port, 6379),
-      ...(url.username === '' ? {} : { username: url.username }),
-      ...(url.password === '' ? {} : { password: url.password }),
+      // A URL carries its credentials percent-encoded.
+      ...(url.username === ''
+        ? {}
+        : { username: decodeURIComponent(url.username) }),
+      ...(url.password === ''
+        ? {}
+        : { password: decodeURIComponent(url.password) }),
+      ...(/^\/\d+$/.test(url.pathname)
+        ? { db: Number(url.pathname.slice(1)) }
+        : {}),
+      ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
     },
     prefix: env.JOBS_PREFIX ?? 'ingestion',
     exportDir: env.EXPORT_DIR ?? '../export',

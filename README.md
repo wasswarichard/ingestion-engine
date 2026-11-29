@@ -207,7 +207,7 @@ flowchart LR
 
 No arrow leaves the machine: the running system makes no outbound request.
 
-The pipeline (planned, [plan.md](plan.md) section 3). Each stage can be run
+The pipeline ([docs/design.md](docs/design.md) section 4). Each stage can be run
 again without changing the result:
 
 ```mermaid
@@ -217,7 +217,7 @@ flowchart LR
     C --> D["4 Post<br/>journal entries<br/>by named rules"]
     D --> E["5 Match<br/>bank to invoices,<br/>certain or proposed"]
     E --> F["6 Decide<br/>the finance lead's<br/>queue"]
-    F --> G["7 Report<br/>books, open items,<br/>quality, lineage"]
+    F --> G["Reports and verify<br/>(read-only, not a stage)<br/>books, open items, lineage"]
     F -. "a decision posts<br/>its effect" .-> D
 ```
 

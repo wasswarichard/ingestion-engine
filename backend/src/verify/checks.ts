@@ -5,6 +5,7 @@
  * second load changes nothing.
  */
 import { QueryTypes, type Sequelize } from 'sequelize';
+import { ASSIGNABLE_REASONS } from '../core/matching/payment.js';
 
 /** The outcome of one check, as printed in the report. */
 export interface CheckResult {
@@ -227,39 +228,60 @@ const CHECKS: Check[] = [
       WHERE c.gross_cents > 0 AND paid.cents = c.gross_cents`,
   },
   {
-    // What waits for an answer must be in front of the finance lead as a
-    // question.
-    name: 'Everything that waits for a decision has one',
+    // Every waiting item is one of three things: a question in front of
+    // the finance lead, a payment whose invoice waits, or something the
+    // export itself lacks (a rate, an account). Anything else is a fault.
+    name: 'Everything that waits is accounted for',
     sql: `
       WITH waiting AS (
-        SELECT h.tenant_id, CASE h.reason
-                 WHEN 'gross_off_by_one_cent' THEN 'one_cent_difference'
-                 WHEN 'no_account_mapping' THEN 'expense_account:' || c.description
-                 ELSE 'partner_country:' || p.partner_no END AS subject_key
+        SELECT h.tenant_id, CASE
+                 WHEN h.reason = 'gross_off_by_one_cent' THEN 'one_cent_difference'
+                 WHEN h.reason = 'no_account_mapping' AND c.description IS NOT NULL
+                   THEN 'expense_account:' || c.description
+                 WHEN h.reason = 'zero_rate_needs_foreign_country' AND p.country IS NULL
+                   THEN 'partner_country:' || p.partner_no
+               END AS subject_key,
+               h.reason IN ('no_exchange_rate', 'account_not_in_chart',
+                            'zero_rate_needs_foreign_country', 'no_account_mapping') AS export_lacks,
+               false AS invoice_waits
         FROM posting_hold h
         JOIN invoice_current c ON c.id = h.invoice_version_id
         JOIN invoice i ON i.id = c.invoice_id
         JOIN partner p ON p.id = i.partner_id
         WHERE h.released_at IS NULL
-          AND (h.reason = 'gross_off_by_one_cent'
-               OR (h.reason = 'no_account_mapping' AND c.description IS NOT NULL)
-               OR (h.reason = 'zero_rate_needs_foreign_country' AND p.country IS NULL))
         UNION ALL
-        SELECT h.tenant_id, CASE h.reason
-                 WHEN 'foreign_currency_payment' THEN 'fx_difference_account'
-                 ELSE 'payment:' || t.tx_id END
+        SELECT h.tenant_id, CASE
+                 WHEN h.reason = 'foreign_currency_payment' THEN 'fx_difference_account'
+                 WHEN h.reason IN (${ASSIGNABLE_REASONS.map((reason) => `'${reason}'`).join(', ')})
+                   THEN 'payment:' || t.tx_id
+               END,
+               h.reason IN ('no_exchange_rate', 'account_not_in_chart'),
+               h.reason = 'invoice_not_booked' AND EXISTS (
+                 SELECT 1 FROM invoice i
+                 JOIN invoice_current c ON c.invoice_id = i.id
+                 JOIN posting_hold ih ON ih.invoice_version_id = c.id
+                 WHERE i.tenant_id = h.tenant_id
+                   AND i.invoice_no = h.detail->>'invoiceNo'
+                   AND ih.released_at IS NULL)
         FROM posting_hold h
         JOIN bank_transaction t ON t.id = h.bank_transaction_id
-        WHERE h.released_at IS NULL
-          AND h.reason IN ('foreign_currency_payment', 'no_invoice_reference'))
-      SELECT count(*) FILTER (WHERE NOT EXISTS (
-               SELECT 1 FROM decision d
-               WHERE d.tenant_id = w.tenant_id
-                 AND d.subject_key = w.subject_key))::int AS violations,
-             count(*) || ' items wait; '
+        WHERE h.released_at IS NULL),
+      sorted AS (
+        SELECT w.*, w.subject_key IS NOT NULL AND EXISTS (
+                 SELECT 1 FROM decision d
+                 WHERE d.tenant_id = w.tenant_id
+                   AND d.subject_key = w.subject_key) AS asked
+        FROM waiting w)
+      SELECT count(*) FILTER (WHERE NOT (asked OR invoice_waits
+                                         OR (subject_key IS NULL AND export_lacks)))::int AS violations,
+             count(*) || ' items wait: '
+             || count(*) FILTER (WHERE asked) || ' for a decision, '
+             || count(*) FILTER (WHERE NOT asked AND invoice_waits) || ' for their invoice, '
+             || count(*) FILTER (WHERE NOT asked AND NOT invoice_waits AND export_lacks)
+             || ' for what the export lacks; '
              || (SELECT count(*) FROM decision WHERE status = 'open') || ' decisions open, '
              || (SELECT count(*) FROM decision WHERE status = 'decided') || ' decided' AS detail
-      FROM waiting w`,
+      FROM sorted`,
   },
   {
     name: 'Every line on receivables or payables names its partner',
@@ -299,10 +321,10 @@ export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
 }
 
 /**
- * Describes the state of the database as one line of text: the number of
- * rows of every table, the journal's total debits and credits in cents, and
- * the number of open holds. This is what must be identical before and after
- * a second run.
+ * Describes the state of the database as one line of text: for every table
+ * the number of its rows and a fingerprint of their content. This is what
+ * must be identical before and after a second run, so a row changed in
+ * place is seen as well as a row added.
  */
 export async function snapshot(sequelize: Sequelize): Promise<string> {
   const tables = await sequelize.query<{ tablename: string }>(
@@ -313,33 +335,45 @@ export async function snapshot(sequelize: Sequelize): Promise<string> {
   );
   const parts: string[] = [];
   for (const { tablename } of tables) {
-    const [row] = await sequelize.query<{ n: string }>(
-      `SELECT count(*) AS n FROM ${tablename}`,
+    // Ordered by the row's own fingerprint, so the order rows are read in
+    // does not matter.
+    const [row] = await sequelize.query<{ n: string; content: string }>(
+      `SELECT count(*) AS n,
+              coalesce(md5(string_agg(md5(t::text), '' ORDER BY md5(t::text))), '-') AS content
+       FROM ${tablename} t`,
       { type: QueryTypes.SELECT },
     );
-    parts.push(`${tablename}=${row.n}`);
+    parts.push(`${tablename}=${row.n}:${row.content}`);
   }
-  const [totals] = await sequelize.query<{ t: string }>(
-    `SELECT coalesce(sum(debit_cents), 0) || '/' || coalesce(sum(credit_cents), 0)
-            || '/' || (SELECT count(*) FROM posting_hold WHERE released_at IS NULL) AS t
-     FROM journal_line`,
-    { type: QueryTypes.SELECT },
-  );
-  parts.push(`totals=${totals.t}`);
   return parts.join(' ');
 }
 
 /**
  * Turns two snapshots, taken before and after loading everything a second
- * time, into the check that the second load changed nothing.
+ * time, into the check that the second load changed nothing. When it did,
+ * the detail names the tables and their row counts, never their content.
  */
 export function compareSnapshots(before: string, after: string): CheckResult {
   const same = before === after;
+  const counts = (text: string) =>
+    new Map(
+      text.split(' ').map((part) => {
+        const [table, state] = part.split('=');
+        return [table, { rows: state.split(':')[0], state }];
+      }),
+    );
+  const was = counts(before);
+  const changed = [...counts(after)]
+    .filter(([table, now]) => was.get(table)?.state !== now.state)
+    .map(
+      ([table, now]) =>
+        `${table} (${was.get(table)?.rows ?? '0'} rows before, ${now.rows} after)`,
+    );
   return {
     name: 'Loading everything a second time changes nothing',
     ok: same,
     detail: same
-      ? 'every table has the same number of rows, and the journal the same totals'
-      : `before: ${before}; after: ${after}`,
+      ? 'every table has the same rows with the same content'
+      : `changed: ${changed.join(', ')}`,
   };
 }

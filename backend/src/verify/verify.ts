@@ -69,6 +69,19 @@ export async function verifyExport(
 }
 
 /**
+ * Says why a load stopped, for the report.
+ *
+ * @returns The stage's own reason when the export is at fault. For anything
+ *   else only the kind of error: its message may quote a statement or a
+ *   value.
+ */
+export function loadFailure(error: unknown): string {
+  return error instanceof StageFailure
+    ? error.message
+    : `The load stopped because of an unexpected error (${(error as Error).name}). That is a fault in the system, not in the export.`;
+}
+
+/**
  * Loads every batch in order, runs the checks, then runs every stage again and
  * compares.
  */
@@ -80,24 +93,25 @@ async function verifyIn(
   const tenantId = await ensureTenant(sequelize, 'verify', 'Verification');
 
   const batches: BatchResult[] = [];
+  const notLoaded = (detail: string): VerifyReport => ({
+    batches,
+    checks: [{ name: 'The export can be loaded', ok: false, detail }],
+    ok: false,
+  });
   let batchNames: string[];
   try {
     batchNames = planExport(await readdir(exportDir)).batches.map(
       (batch) => batch.name,
     );
+  } catch {
+    return notLoaded(`The export folder ${exportDir} could not be read.`);
+  }
+  try {
     for (const batch of batchNames) {
       batches.push(await runBatch(sequelize, tenantId, exportDir, batch));
     }
   } catch (error) {
-    const loaded: CheckResult = {
-      name: 'The export can be loaded',
-      ok: false,
-      detail:
-        error instanceof StageFailure
-          ? error.message
-          : `The export folder ${exportDir} could not be read.`,
-    };
-    return { batches, checks: [loaded], ok: false };
+    return notLoaded(loadFailure(error));
   }
 
   const checks = await runChecks(sequelize);

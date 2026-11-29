@@ -217,7 +217,7 @@ describe('verifying an export', () => {
         ['The bank account in the books agrees with the statement', true],
         ['Every matched payment is booked in full', true],
         ['An invoice paid in full has nothing left open in the books', true],
-        ['Everything that waits for a decision has one', true],
+        ['Everything that waits is accounted for', true],
         ['Every line on receivables or payables names its partner', true],
       ]);
       const detail = Object.fromEntries(
@@ -281,8 +281,11 @@ describe('verifying an export', () => {
       await loadInvoices(db.sequelize, tenantId);
       await matchBank(db.sequelize, tenantId);
 
+      // The payments wait for invoices that are neither booked nor waiting
+      // themselves, which the second check sees from its side.
       expect(await failing()).toEqual([
         'Every valid invoice version is booked once, or held, or zero',
+        'Everything that waits is accounted for',
       ]);
     });
 
@@ -300,7 +303,7 @@ describe('verifying an export', () => {
       });
 
       expect(await failing()).toEqual([
-        'Everything that waits for a decision has one',
+        'Everything that waits is accounted for',
       ]);
     });
 
@@ -435,12 +438,11 @@ describe('verifying an export', () => {
       expect(report.checks.at(-1)).toEqual({
         name: 'Loading everything a second time changes nothing',
         ok: true,
-        detail:
-          'every table has the same number of rows, and the journal the same totals',
+        detail: 'every table has the same rows with the same content',
       });
       expect(await databases()).toEqual(before);
       // Nothing was written to the database this test itself uses.
-      expect(await snapshot(db.sequelize)).toMatch(/import_run=0 /);
+      expect(await snapshot(db.sequelize)).toMatch(/import_run=0:/);
     });
 
     it('reports a file that cannot be used, and still removes its database', async () => {

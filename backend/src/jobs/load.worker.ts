@@ -16,7 +16,11 @@ import type { Sequelize } from 'sequelize-typescript';
 import { SchemaGate } from '../db/schema.gate.js';
 import './redis-client.js';
 import { JOBS_CONFIG, type JobsConfig } from './jobs.config.js';
+import { abandonRun } from '../pipeline/run.js';
 import { LOAD_QUEUE, processLoad, type LoadJobData } from './load.job.js';
+
+/** What BullMQ says when it gives a job up after too many takeovers. */
+export const STALLED_TOO_OFTEN = 'job stalled more than allowable limit';
 
 type LoggedJob = { id?: string; data: LoadJobData; attemptsMade: number };
 
@@ -53,7 +57,9 @@ export function failureFields(
     attempt: job.attemptsMade,
     reason: error.name,
     willRetry:
-      error.name !== 'UnrecoverableError' && job.attemptsMade < attempts,
+      error.name !== 'UnrecoverableError' &&
+      error.message !== STALLED_TOO_OFTEN &&
+      job.attemptsMade < attempts,
   };
 }
 
@@ -88,6 +94,9 @@ export class LoadWorker implements OnModuleInit, OnModuleDestroy {
         concurrency: config.concurrency,
         lockDuration: config.lockDurationMs,
         stalledInterval: config.lockDurationMs,
+        // A load is taken over from a stopped worker as often as it is
+        // tried; BullMQ's own limit is once.
+        maxStalledCount: config.attempts,
       },
     );
     worker.on('active', (job) => {
@@ -97,10 +106,13 @@ export class LoadWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.log('Load finished', fields(job));
     });
     worker.on('failed', (job, error) => {
-      this.logger.error(
-        'Load attempt failed',
-        failureFields(job, error, config.attempts),
-      );
+      const failure = failureFields(job, error, config.attempts);
+      this.logger.error('Load attempt failed', failure);
+      if (job !== undefined && failure.willRetry === false) {
+        // Given up by the queue. When the pipeline itself failed, the run
+        // already says so and this changes nothing.
+        void this.giveUp(job.data);
+      }
     });
     worker.on('stalled', (jobId) => {
       this.logger.warn('Load taken over from a worker that stopped', { jobId });
@@ -109,6 +121,20 @@ export class LoadWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.error('Queue connection error', { reason: error.name });
     });
     this.worker = worker;
+  }
+
+  /**
+   * Records that a load the queue has given up is no longer running, so
+   * the finance lead does not see it as running for ever.
+   */
+  private async giveUp(data: LoadJobData): Promise<void> {
+    try {
+      await abandonRun(this.sequelize, data.tenantId, data.batch);
+    } catch (error) {
+      this.logger.error('Could not record a load as given up', {
+        reason: (error as Error).name,
+      });
+    }
   }
 
   /**

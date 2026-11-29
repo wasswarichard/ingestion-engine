@@ -1035,3 +1035,86 @@ described with `@nestjs/swagger` and served at `/api/docs`.
 - **Cost:** response shapes are classes with a decorator per field. Request
   validation stays with zod (`CLAUDE.md`, API and UI); the two are joined when
   the first endpoint with a body is built (A1).
+
+## D75 — Everything that waits is accounted for (2026-11-29)
+
+Replaces the check "everything that waits for a decision has one", which
+looked at five reasons and passed whatever else waited. Every open hold is
+now one of three things, or the check fails:
+
+- **A question in front of the finance lead.** A payment that names an
+  unknown invoice, one of the wrong direction or currency, one with
+  nothing open, or several whose sum does not fit, raises the same
+  question as a payment that names none: whose is it? Answered, it is
+  booked on that partner's account (D68).
+- **A payment whose invoice itself waits.** It needs no question of its
+  own; the invoice's question unlocks it.
+- **Something the export lacks**: an exchange rate, an account of the
+  chart, a foreign country for a zero-rated invoice. No answer can supply
+  it; it is counted and shown.
+- **Reason:** the old check's name promised more than it tested. On the
+  real export nothing changes (367 items: 231 for a decision, 136 for
+  their invoice, none for what the export lacks), but an export with an
+  unknown invoice number would have left a payment waiting for ever with
+  the check green.
+- **A payment that can be matched is matched**, even when a partner was
+  decided for it: the decision only applies while no rule can place it.
+
+## D76 — "A second load changes nothing" compares content (2026-11-29)
+
+The check compared the number of rows per table and the journal's totals.
+It now compares, per table, the number of rows and a fingerprint of their
+content, so a row changed in place is seen. On failure it names the tables
+and their row counts, never their content.
+
+- **It found a fault the day it was written:** loading a finished batch
+  again set its run to running and back to done, with a new time. For a
+  moment a later batch waiting for it would have been refused. A finished
+  run is now only read.
+- **On the real export:** passes with no column left out of the
+  fingerprint: a second load writes nothing at all.
+
+## D77 — A load survives as many stopped workers as it has attempts (2026-11-29)
+
+Follows D70. BullMQ takes a job over from a stopped worker once and then
+fails it. The limit is now the number of attempts. When the queue gives a
+load up, for whatever reason, the run is recorded as failed with a reason
+for the finance lead; before, it stayed "running" for ever.
+
+- **Also:** the connection pool is never smaller than two (`DB_POOL_MAX`,
+  default 10), because a load holds one connection for the tenant's lock
+  while its stages use another; `REDIS_URL` is read in full (`rediss://`
+  for TLS, a database number, percent-encoded credentials).
+- **Tested** with two workers in a row that take the load and stop; the
+  test fails without the fix.
+
+## D78 — Findings looked at and left as they are (2026-11-29)
+
+From the same reading of every file. Each was checked against the code
+and its tests.
+
+- **A correction that returns to an earlier content is a repeat, and two
+  corrections in one file apply in file order.** Both are tested and
+  meant: the second export repeats rows of replaced versions, which must
+  not replace the current one again.
+- **Starting one load twice at the same moment** queues it once; both
+  callers are told it was queued. Harmless, and closing it needs a lock
+  for a message.
+- **A bank charge in a foreign currency is booked without the
+  exchange-rate decision.** There is no invoice whose booked amount it
+  could differ from; a test now says so.
+- **Dividing by zero in a part payment's share** needs an invoice with
+  nothing open, which the matching rule refuses before.
+- **A CSV file whose first line is empty is refused as having no header.**
+  That is what it is.
+- **A tenant's name is set when it is created and not changed by a later
+  start; the log masks every field called `name`.** Both are intended; the
+  second is the safety net of D31 and is documented where
+  the list is defined.
+- **Two files of one export with identical bytes count as one.** A file
+  is known by its content; that is the rule that makes a repeated export
+  harmless.
+- **Left for later increments, noted there:** a merged partner is read by
+  no report yet (B10); the interface's fixed company name and unchecked
+  response (U1); a path segment that could carry a customer's value in
+  the request log (A1).

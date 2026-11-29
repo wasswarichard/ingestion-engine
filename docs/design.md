@@ -90,9 +90,9 @@ read from this chain; no row is updated to say it.
 
 | Table | Holds | Key and constraints |
 | --- | --- | --- |
-| `journal_entry` | date, the source that caused it (version, transaction or decision), the rule, the run, and `reverses` for a reversal | unique `idempotency_key` |
+| `journal_entry` | date, what it books (an invoice version or a bank transaction, exactly one), the rule, and `reverses` for a reversal | unique `idempotency_key` |
 | `journal_line` | account, debit or credit in EUR cents; original currency, amount and the rate used; for lines on 1200 and 3300 the partner and, where there is one, the invoice | an entry's debits equal its credits, enforced by a deferred constraint trigger |
-| `payment_match` | transaction, invoice, amount, the rule, and whether it is `certain` or `decided` | unique (transaction, invoice) |
+| `payment_match` | transaction, invoice, the amount in the invoice's currency, and the matching rule | unique (transaction, invoice) |
 
 Open items are not stored. An invoice's open amount is the sum of the lines
 on 1200 or 3300 that carry it; a line on those accounts with a partner but
@@ -125,19 +125,19 @@ batch, in date order. Starting the system loads the first batch. A later
 batch is started by the finance lead, so the arrival of the second export
 is something they do and watch, with the before and after in view.
 
-A run takes one batch through seven stages. Each stage reads committed
-state, writes in its own transaction (large stages in chunks), and can be
-repeated without effect.
+A run takes one batch through six stages. Each stage reads committed
+state, writes in its own transaction, and can be repeated without effect.
+Checking the result is not a stage: `verify` and the reports read what the
+stages wrote. The name in brackets is the stage's name in `run_stage`.
 
 | Stage | Does | Idempotent because |
 | --- | --- | --- |
-| 1 Land | reads and checks every file of the batch first, then registers each file and stores every row raw, one transaction per file | file hash is unique; (file, line) is unique |
-| 2 Parse and validate | typed values and issues; rejects what cannot be read | pure function of the raw row; issue (subject, code) is unique |
-| 3 Resolve | partners, accounts, rates; invoices and their versions; duplicates | natural keys and the version's content hash |
-| 4 Post | journal entries for valid versions that have a rule; reversal and new entry when a version is superseded | the entry's idempotency key |
-| 5 Match | bank transactions to invoices; payments posted for certain matches | (transaction, invoice) is unique; the entry's key |
-| 6 Decide | creates the open decisions the data calls for | one open decision per subject key |
-| 7 Report | checks the invariants, writes the summary | read-only, plus one overwritten file |
+| 1 Land (`land`) | reads and checks every file of the batch first, then registers each file and stores every row raw, one transaction per file | file hash is unique; (file, line) is unique |
+| 2 Parse (`parse`) | accounts, partners and rates: each row validated by a pure function, loaded or rejected with its findings | natural keys; finding (row, code) is unique |
+| 3 Resolve (`resolve`) | invoices and their versions; duplicates and corrections across exports | invoice number, and the version's content hash |
+| 4 Post (`post`) | journal entries for valid versions that have a rule; reversal and new entry when a version is superseded | the entry's idempotency key |
+| 5 Match (`match`) | loads the bank statement, matches each transaction to invoices, books payments and fees | (transaction, invoice) is unique; the entry's key |
+| 6 Decide (`decide`) | raises the questions the waiting items call for | one decision per subject key |
 
 Two hashes do different jobs. A raw row's hash is of its text exactly as
 it arrived, taken at landing, before anything is interpreted; equal hashes

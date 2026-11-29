@@ -582,3 +582,30 @@ will not be later.
 - **The test for the rule was shown to fail.** With the response type
   removed from the one route, the test named the route; then the file was
   restored.
+
+### 24. Findings from the documentation pass (F1, 2026-11-29)
+
+- **A stronger check paid for itself within minutes.** Making the
+  second-run check compare content instead of counts turned an existing,
+  green test red: a finished run was being rewritten every time it was
+  run again. Nobody had reported that; the check found it (D76).
+- **Each fix was shown to matter.** For the parsing fixes the new tests
+  were run against the old code first (five failed, as they should). For
+  the queue fix the one line that records a given-up load was taken out
+  and the new test timed out. The agent's first attempt at the "old code"
+  run silently did nothing, because a list of file names was passed as
+  one word; it noticed from "no stash entries", checked that no file had
+  changed, and did it again properly.
+- **A fix opened a gap, found by the coverage number.** Refusing a
+  repeated `transactions` list made the old "walk and parser disagree"
+  check unreachable, and left a new case uncovered: a key written with an
+  escape, which the parser reads and the walk does not. The dead check
+  was removed and the new case refused, with a test.
+- **Not everything reported was a fault.** Of about forty observations,
+  the ones in D78 were checked and left: two are tested behaviour that
+  the reporting agent, reading one file, could not know was meant.
+- **Predicted and measured.** The reworked check was expected to change
+  nothing on the real export, and it did not: 367 waiting items, all
+  accounted for, and the six decision kinds raise the same 47 questions.
+- **Not done:** `runStage` loses the stage's own error if recording the
+  failure fails as well. Not reproduced, so not changed.

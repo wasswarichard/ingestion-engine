@@ -148,6 +148,9 @@ describe('validateInvoice', () => {
     [{ Art: '' }, 'kind_unknown', 'Art'],
     [{ Art: 'Angebot' }, 'kind_unknown', 'Art'],
     [{ Art: 'rechnung' }, 'kind_unknown', 'Art'],
+    // Names every object has, which are not kinds of document.
+    [{ Art: 'constructor' }, 'kind_unknown', 'Art'],
+    [{ Art: 'toString' }, 'kind_unknown', 'Art'],
     [{ Status: '' }, 'status_unknown', 'Status'],
     [{ Status: 'paid' }, 'status_unknown', 'Status'],
     [{ Status: 'Open' }, 'status_unknown', 'Status'],

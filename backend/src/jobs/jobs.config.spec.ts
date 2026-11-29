@@ -44,6 +44,31 @@ describe('jobsConfig', () => {
     });
   });
 
+  it('reads an encrypted connection, a numbered database and encoded credentials', () => {
+    expect(
+      jobsConfig({
+        REDIS_URL: 'rediss://work%40er:p%2Fw%3Aord@redis.internal:6380/3',
+      }).connection,
+    ).toEqual({
+      host: 'redis.internal',
+      port: 6380,
+      username: 'work@er',
+      password: 'p/w:ord',
+      db: 3,
+      tls: {},
+    });
+  });
+
+  it.each([['redis://localhost/'], ['redis://localhost/cache']])(
+    'names no database for %s',
+    (url) => {
+      expect(jobsConfig({ REDIS_URL: url }).connection).toEqual({
+        host: 'localhost',
+        port: 6379,
+      });
+    },
+  );
+
   it.each([['0'], ['-1'], ['1.5'], ['many'], ['']])(
     'keeps the default when a number is given as %j',
     (value) => {

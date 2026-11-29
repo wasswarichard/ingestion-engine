@@ -370,6 +370,20 @@ describe('planPaymentPosting', () => {
       ]);
     });
 
+    it('converts a bank charge in dollars, with no difference to decide', () => {
+      // Why a charge does not wait for the exchange-rate account: there is
+      // no invoice whose booked amount it could differ from.
+      const posting = planPaymentPosting(
+        cents(-1100),
+        { kind: 'fee' },
+        everyAccount,
+        usd(11000),
+      );
+
+      expect(posting).toMatchObject({ ruleId: 'FEE+FX' });
+      expect(lines(posting)).toEqual(['1800 credit 1000', '6855 debit 1000']);
+    });
+
     it('converts a payment on account, with no difference', () => {
       const posting = planPaymentPosting(
         cents(11000),

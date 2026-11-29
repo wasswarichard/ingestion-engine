@@ -134,7 +134,9 @@ export function validateInvoice(
     return rejected('vat_rate_invalid', 'USt-Satz');
   }
 
-  const kind = KINDS[text(fields, 'Art') ?? ''];
+  const art = text(fields, 'Art') ?? '';
+  // Own entries only: "constructor" is a name every object answers to.
+  const kind = Object.hasOwn(KINDS, art) ? KINDS[art] : undefined;
   if (kind === undefined) {
     return rejected('kind_unknown', 'Art');
   }
