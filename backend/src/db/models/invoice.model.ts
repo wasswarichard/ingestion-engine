@@ -7,8 +7,6 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { InvoiceDirection } from '../../core/validate/invoice.js';
 import { idColumn } from './columns.js';
 
-// An invoice as an identity: its number, direction and partner. What it
-// says (dates, amounts) is in its versions.
 @Table({ tableName: 'invoice' })
 export class Invoice extends Model<
   InferAttributes<Invoice>,

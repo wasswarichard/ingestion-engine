@@ -7,8 +7,7 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { InvoiceKind, SourceStatus } from '../../core/validate/invoice.js';
 import { idColumn } from './columns.js';
 
-// One state of an invoice as an export delivered it. Never changed: the
-// database refuses any update (migration 004).
+// Never changed: the database refuses any update (migration 004).
 @Table({ tableName: 'invoice_version' })
 export class InvoiceVersion extends Model<
   InferAttributes<InvoiceVersion>,
@@ -41,7 +40,7 @@ export class InvoiceVersion extends Model<
   @Column({ type: DataType.TEXT, allowNull: false })
   declare currency: string;
 
-  // Cents in the invoice's currency. BIGINT: read back as text.
+  // BIGINT: read back as text.
   @Column({ type: DataType.BIGINT, allowNull: false })
   declare netCents: string;
 

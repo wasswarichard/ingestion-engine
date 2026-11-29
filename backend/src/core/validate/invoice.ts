@@ -18,7 +18,6 @@ export type InvoiceDirection = 'outgoing' | 'incoming';
 export type InvoiceKind = 'invoice' | 'credit_note';
 export type SourceStatus = 'open' | 'corrected';
 
-// One row of an invoice file, read and checked.
 export interface InvoiceRecord {
   invoiceNo: string;
   direction: InvoiceDirection;
@@ -30,7 +29,6 @@ export interface InvoiceRecord {
   net: Cents;
   vat: Cents;
   gross: Cents;
-  // A whole percentage.
   vatRate: number;
   kind: InvoiceKind;
   description: string | null;
@@ -54,13 +52,8 @@ function amount(fields: Record<string, unknown>, column: string): Cents | null {
   return parsed.ok ? parsed.value : null;
 }
 
-// Checks one row of an invoice file.
-//
-// The row is rejected when a booking could not be made from it, or could
-// only be made by guessing: no usable number, partner, date, currency,
-// amount, rate, kind or status; an amount whose sign contradicts its kind;
-// or amounts that do not add up by more than a cent. What is merely
-// noteworthy is reported and the row is loaded.
+// Rejected when a booking could only be made from the row by guessing.
+// What is merely noteworthy is reported and the row is loaded.
 export function validateInvoice(
   fields: Record<string, unknown>,
 ): Validated<InvoiceRecord> {
@@ -118,8 +111,7 @@ export function validateInvoice(
   if (kind === undefined) {
     return rejected('kind_unknown', 'Art');
   }
-  // An invoice is an amount owed, a credit note an amount given back. A
-  // negative invoice or a positive credit note could be booked either way.
+  // A negative invoice or a positive credit note could be booked either way.
   if (
     (kind === 'invoice' && gross < 0) ||
     (kind === 'credit_note' && gross > 0)
@@ -139,8 +131,7 @@ export function validateInvoice(
 
   const findings: Finding[] = [];
   if (difference === 1) {
-    // Net plus VAT is a cent away from gross. The row is loaded; how the
-    // cent is booked is a decision for the finance lead.
+    // Loaded; how the cent is booked is the finance lead's decision.
     findings.push(
       finding('warning', 'gross_off_by_one_cent', { field: 'Brutto' }),
     );
@@ -166,7 +157,6 @@ export function validateInvoice(
   }
   const embedded = INCOMING_NO.exec(invoiceNo as string);
   if (embedded !== null && embedded[1] !== partnerNo) {
-    // An incoming invoice's number names a supplier; it should be this one.
     findings.push(
       finding('warning', 'number_names_another_partner', {
         field: 'Partnernr',
@@ -195,10 +185,8 @@ export function validateInvoice(
   };
 }
 
-// The SHA-256 of what an invoice row says, independent of how it says it.
-// Dates are already ISO text and amounts already cents here, so two rows
-// that differ only in date format or spacing have the same hash, and any
-// difference in a value gives a different one.
+// Dates are ISO text and amounts cents here, so rows that differ only in
+// date format or spacing have the same hash.
 export function contentHash(record: InvoiceRecord): string {
   const content = [
     record.invoiceNo,

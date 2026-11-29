@@ -7,7 +7,6 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { SourceFileKind } from '../../core/files/export-files.js';
 import { idColumn } from './columns.js';
 
-// A file that was received, known by the SHA-256 of its bytes.
 @Table({ tableName: 'source_file' })
 export class SourceFile extends Model<
   InferAttributes<SourceFile>,
@@ -31,7 +30,7 @@ export class SourceFile extends Model<
   @Column({ type: DataType.CHAR(64), allowNull: false })
   declare sha256: string;
 
-  // BIGINT: PostgreSQL returns it as a string, and so does Sequelize.
+  // BIGINT: read back as text.
   @Column({ type: DataType.BIGINT, allowNull: false })
   declare sizeBytes: string;
 

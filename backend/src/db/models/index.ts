@@ -32,7 +32,6 @@ export {
   Tenant,
 };
 
-// Every model, for the connection to register.
 export const models = [
   Tenant,
   ImportRun,

@@ -26,22 +26,15 @@ import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 2: validate the master data and load it.
-//
-// Takes every landed row of the chart of accounts, the partner file and the
-// rate file that has no outcome yet, and gives it one: loaded, duplicate
-// (of which row), or rejected (why). What is noticed about a row is stored
-// as an issue against it. Rows that already have an outcome are not looked
-// at again, so running the stage twice changes nothing.
+// Stage 2: every pending row of the chart, the partner file and the rate
+// file gets an outcome; findings are stored as issues. Idempotent: rows
+// with an outcome are not looked at again.
 
-// What the stage needs to know about one kind of master data.
 interface Loader<T> {
   kind: SourceFileKind;
   validate(fields: Record<string, unknown>): Validated<T>;
-  // What identifies a record: two rows with the same key are the same
-  // account, partner or rate.
+  // Two rows with the same key are the same account, partner or rate.
   keyOf(value: T): string;
-  // Every record already in the table, by key.
   existing(transaction: Transaction): Promise<Map<string, Known>>;
   insert(
     value: T,
@@ -51,8 +44,7 @@ interface Loader<T> {
   ): Promise<unknown>;
 }
 
-// A record that is already loaded: the source row it came from, and its
-// content as text, to tell a repeat from a contradiction.
+// Content as text, to tell a repeat from a contradiction.
 interface Known {
   rawRecordId: string;
   content: string;
@@ -66,8 +58,8 @@ interface Counts {
   issues: number;
 }
 
-// A record's content as text. Each record type lists its fields in a fixed
-// order, so equal records give equal text.
+// Each record type lists its fields in a fixed order, so equal records
+// give equal text.
 function contentOf(value: object): string {
   return JSON.stringify(value);
 }
@@ -160,7 +152,6 @@ const partnerLoader: Loader<PartnerRecord> = {
     Partner.create({ ...partner, tenantId, rawRecordId }, { transaction }),
 };
 
-// Gives every pending row of one kind of file its outcome.
 async function loadKind<T extends object>(
   sequelize: Sequelize,
   loader: Loader<T>,
@@ -208,7 +199,7 @@ async function loadKind<T extends object>(
           await row.update({ outcome: 'loaded' }, { transaction });
           counts.loaded += 1;
         } else if (before.content === content) {
-          // The same record again: nothing new, and nothing to report twice.
+          // Nothing new, and nothing to report twice.
           findings = [];
           await row.update(
             { outcome: 'duplicate', duplicateOfId: before.rawRecordId },
@@ -216,9 +207,8 @@ async function loadKind<T extends object>(
           );
           counts.duplicates += 1;
         } else {
-          // The same key with different content. Which of the two is right
-          // is not something the import can know, so the first one stays
-          // and this row is refused, visibly.
+          // Which of the two is right is not something the import can know: the
+          // first stays and this row is refused, visibly.
           findings = [finding('error', 'conflicts_with_loaded_record')];
           await row.update(
             {
@@ -242,8 +232,7 @@ async function loadKind<T extends object>(
   return counts;
 }
 
-// Reports partners that are probably the same company listed twice, as an
-// issue on the later one. Nothing is merged.
+// Reported on the later partner. Nothing is merged.
 async function reportDuplicatePartners(
   sequelize: Sequelize,
   tenantId: string,
@@ -271,9 +260,8 @@ async function reportDuplicatePartners(
   return added;
 }
 
-// Validates and loads accounts, partners and rates in one transaction: the
-// master data of a batch is there completely, with every row's outcome, or
-// not at all.
+// One transaction: the master data of a batch is there completely or not
+// at all.
 export async function loadMasterData(
   sequelize: Sequelize,
   tenantId: string,

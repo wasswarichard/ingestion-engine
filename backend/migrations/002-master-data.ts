@@ -2,14 +2,8 @@ import { DataTypes, literal } from 'sequelize';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
 
-// 002: the master data the books refer to, and the findings about rows.
-//
-//   partner   a customer or supplier, as exported
-//   account   one account of the customer's chart
-//   fx_rate   one reference rate for one day and currency
-//   issue     a finding about a source row: what is wrong or noteworthy
-//
-// Every row of these tables points to the source row it came from.
+// Master data (partner, account, fx_rate) and issue, the findings about
+// rows. Every row points to the source row it came from.
 
 const TABLES = ['partner', 'account', 'fx_rate', 'issue'];
 
@@ -25,7 +19,6 @@ const tenantId = {
   references: { model: 'tenant', key: 'id' },
 };
 
-// The source row a record was read from: the path back to file and line.
 const rawRecordId = {
   type: DataTypes.UUID,
   allowNull: false,
@@ -43,9 +36,8 @@ async function up(context: MigrationContext) {
   const sql = (statement: string) =>
     queryInterface.sequelize.query(statement, { transaction });
 
-  // Master data is stored as exported, not corrected: where the export is
-  // empty the column is NULL, and a value that looks wrong (a VAT id of
-  // "n/a") is kept and reported as an issue.
+  // Stored as exported, not corrected: empty is NULL, and a wrong-looking
+  // value is kept and reported as an issue.
   await queryInterface.createTable(
     'partner',
     {
@@ -62,8 +54,7 @@ async function up(context: MigrationContext) {
       city: { type: DataTypes.TEXT, allowNull: true },
       created_on: { type: DataTypes.DATEONLY, allowNull: true },
       raw_record_id: rawRecordId,
-      // Set by a merge decision: this partner is the same company as the
-      // one named here. Never set by the import itself.
+      // Set by a merge decision, never by the import.
       merged_into_id: {
         type: DataTypes.UUID,
         allowNull: true,
@@ -87,8 +78,7 @@ async function up(context: MigrationContext) {
     {
       id,
       tenant_id: tenantId,
-      // Text, not a number: an account number is a label ("0420" exists in
-      // other charts) and is never calculated with.
+      // Text: a label ("0420" exists in other charts), never calculated with.
       number: { type: DataTypes.TEXT, allowNull: false },
       name: { type: DataTypes.TEXT, allowNull: false },
       type: { type: DataTypes.TEXT, allowNull: false },
@@ -111,8 +101,7 @@ async function up(context: MigrationContext) {
       tenant_id: tenantId,
       rate_date: { type: DataTypes.DATEONLY, allowNull: false },
       currency: { type: DataTypes.TEXT, allowNull: false },
-      // Units of the currency per 1 EUR, in ten-thousandths: 1.0889 is
-      // stored as 10889. A whole number, so no rate is ever a fraction.
+      // Units per 1 EUR in ten-thousandths: 1.0889 is 10889.
       rate_e4: { type: DataTypes.INTEGER, allowNull: false },
       raw_record_id: rawRecordId,
       created_at: createdAt,
@@ -133,12 +122,8 @@ async function up(context: MigrationContext) {
       id,
       tenant_id: tenantId,
       raw_record_id: rawRecordId,
-      // What was found, as a stable code ('country_missing'). The wording
-      // shown to the finance lead belongs to the interface.
       code: { type: DataTypes.TEXT, allowNull: false },
       severity: { type: DataTypes.TEXT, allowNull: false },
-      // Which field, which other record: what the interface needs to
-      // explain the finding.
       detail: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
       created_at: createdAt,
     },
@@ -152,7 +137,6 @@ async function up(context: MigrationContext) {
       ADD CONSTRAINT issue_severity_check
       CHECK (severity IN ('info', 'warning', 'error'))
   `);
-  // The overview counts findings by kind.
   await sql(`CREATE INDEX issue_by_code ON issue (tenant_id, code)`);
 
   for (const table of TABLES) {

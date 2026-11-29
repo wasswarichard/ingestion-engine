@@ -2,9 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// A small export written by hand for the tests, in the format of the real
-// one: same file names, same columns, same encodings and line endings.
-// Every value is invented; nothing here is taken from a customer's export.
+// Written by hand in the format of the real export. Every value is
+// invented; nothing here is taken from a customer's export.
 
 const CRLF = '\r\n';
 
@@ -70,7 +69,6 @@ export const BANK = JSON.stringify(
 
 export interface SyntheticExport {
   dir: string;
-  // Replaces or adds a file. Text is written as UTF-8 unless told otherwise.
   write(name: string, content: string | Buffer): void;
   remove(): void;
 }
@@ -79,7 +77,6 @@ function csv(lines: string[]): string {
   return lines.join(CRLF) + CRLF;
 }
 
-// Creates a folder holding a complete first export.
 export function createSyntheticExport(): SyntheticExport {
   const dir = mkdtempSync(join(tmpdir(), 'export-'));
   const write = (name: string, content: string | Buffer) => {

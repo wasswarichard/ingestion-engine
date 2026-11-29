@@ -1,6 +1,5 @@
-// The result of reading one value from the export: the value, or the reason
-// it could not be read. Nothing in core throws on bad input; a bad value is
-// data, to be recorded against its row and shown to the finance lead.
+// Nothing in core throws on bad input: a bad value is data, recorded
+// against its row.
 export type ParseFailure =
   | 'empty'
   | 'not_a_date'

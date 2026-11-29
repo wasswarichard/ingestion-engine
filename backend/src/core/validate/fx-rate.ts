@@ -10,8 +10,7 @@ export interface FxRateRecord {
 
 const CURRENCY = /^[A-Z]{3}$/;
 
-// Checks one row of the rate file. A rate that cannot be read is rejected:
-// a guessed rate would convert every invoice of that day wrongly.
+// Rejected if unreadable: a guessed rate would convert a whole day wrongly.
 export function validateFxRate(
   fields: Record<string, unknown>,
 ): Validated<FxRateRecord> {

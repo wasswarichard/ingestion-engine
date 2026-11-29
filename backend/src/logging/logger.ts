@@ -1,7 +1,6 @@
 import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 
-// From least to most severe. LOG_LEVEL names the least severe level that
-// is still written.
+// From least to most severe.
 const LEVELS: LogLevel[] = [
   'verbose',
   'debug',
@@ -13,10 +12,8 @@ const LEVELS: LogLevel[] = [
 
 export const DEFAULT_LOG_LEVEL: LogLevel = 'log';
 
-// Field names whose values are never written to a log, wherever they appear
-// in a logged object. A log line is meant to carry ids and counts; this
-// list is the safety net for the day somebody logs a whole row or a whole
-// database error (which carries the statement and its values).
+// Masked wherever they appear in a logged object: the safety net for the day
+// somebody logs a whole row or a whole database error.
 export const REDACTED_KEYS = [
   'raw',
   'name',
@@ -33,16 +30,15 @@ export const REDACTED_KEYS = [
   'detail',
 ];
 
-// The levels that are written for a configured level: that level and every
-// more severe one. An unknown or missing value means the default.
+// An unknown or missing value means the default.
 export function logLevelsFor(level: string | undefined): LogLevel[] {
   const index = LEVELS.indexOf(level as LogLevel);
   const from = index === -1 ? LEVELS.indexOf(DEFAULT_LOG_LEVEL) : index;
   return LEVELS.slice(from);
 }
 
-// JSON lines where a machine reads the log (the container), readable lines
-// where a person does (development). LOG_FORMAT overrides the choice.
+// JSON where a machine reads the log (the container), text where a person
+// does. LOG_FORMAT overrides.
 export function useJson(env: NodeJS.ProcessEnv): boolean {
   if (env.LOG_FORMAT === 'json') {
     return true;
@@ -53,12 +49,7 @@ export function useJson(env: NodeJS.ProcessEnv): boolean {
   return env.NODE_ENV === 'production';
 }
 
-// The one logger of the application. Classes log through NestJS's Logger
-// with a message and an object of fields:
-//
-//   this.logger.log('Stage finished', { runId, stage, loaded: 1690 });
-//
-// In JSON the fields become top-level properties of the line.
+// Fields passed with a message become top-level properties of the JSON line.
 export function createLogger(env: NodeJS.ProcessEnv = process.env) {
   return new ConsoleLogger({
     json: useJson(env),

@@ -7,7 +7,6 @@ import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import type { PartnerType } from '../../core/validate/partner.js';
 import { idColumn } from './columns.js';
 
-// A customer or supplier, as exported.
 @Table({ tableName: 'partner' })
 export class Partner extends Model<
   InferAttributes<Partner>,
@@ -46,7 +45,6 @@ export class Partner extends Model<
   @Column({ type: DataType.TEXT })
   declare city: string | null;
 
-  // A date without time: "2024-02-01".
   @Column({ type: DataType.DATEONLY })
   declare createdOn: string | null;
 

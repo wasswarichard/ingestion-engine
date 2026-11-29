@@ -5,10 +5,8 @@ export type CsvDelimiter = ',' | ';';
 export interface CsvRow {
   // Line of the file on which the row starts; the header is line 1.
   lineNo: number;
-  // The row exactly as it stands in the file, without its line ending.
   raw: string;
-  // Column name to value. Null when the row does not have exactly as many
-  // fields as the header: such a row cannot be read by column name.
+  // Null when the row has not exactly as many fields as the header.
   values: Record<string, string> | null;
 }
 
@@ -27,8 +25,7 @@ export type CsvResult =
   | { ok: true; table: CsvTable }
   | { ok: false; reason: 'empty_file' | 'unreadable'; detail: string };
 
-// The export uses a comma in some files and a semicolon in others. The
-// header line decides: whichever of the two occurs more often in it.
+// Whichever of the two occurs more often in the header line.
 export function detectDelimiter(headerLine: string): CsvDelimiter {
   const semicolons = headerLine.split(';').length - 1;
   const commas = headerLine.split(',').length - 1;
@@ -43,12 +40,8 @@ function lineBreaksIn(text: string): number {
   return text.split('\n').length - 1;
 }
 
-// Splits CSV text into its header and rows, keeping for every row the line
-// it starts on and its original text.
-//
-// A row with the wrong number of fields does not stop the file: it is
-// returned with values null, to be rejected on its own. Only a file that
-// cannot be split at all (an unclosed quote) fails as a whole.
+// A row with the wrong number of fields does not stop the file: it comes
+// back with values null. Only a file that cannot be split at all fails.
 export function parseCsv(text: string): CsvResult {
   const firstLine = text.split('\n', 1)[0].trim();
   if (firstLine === '') {
@@ -63,7 +56,6 @@ export function parseCsv(text: string): CsvResult {
     records = parse(text, {
       delimiter,
       raw: true,
-      // Rows of the wrong length are returned, not thrown.
       relax_column_count: true,
     }) as unknown as RawRecord[];
   } catch (error) {
@@ -76,8 +68,7 @@ export function parseCsv(text: string): CsvResult {
 
   const header = records[0].record.map((name) => name.trim());
   const rows: CsvRow[] = [];
-  // The line the next record starts on. A quoted field can contain line
-  // breaks, so a record can span several lines.
+  // A quoted field can contain line breaks, so a record can span lines.
   let lineNo = 1 + 1 + lineBreaksIn(withoutLineEnding(records[0].raw));
   for (const { record, raw } of records.slice(1)) {
     const original = withoutLineEnding(raw);

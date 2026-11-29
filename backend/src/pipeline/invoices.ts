@@ -17,28 +17,18 @@ import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 3: validate invoice rows and resolve them into invoices and their
-// versions.
-//
-// Every landed row of an invoice file that has no outcome yet gets one:
-// loaded (it became a version), duplicate (the same content as a known
-// version), or rejected (why). Rows that already have an outcome are not
-// looked at again, so running the stage twice changes nothing; and because
-// a version is identified by its content, the unchanged rows of a later
-// export are recognised as duplicates.
+// Stage 3: every pending invoice row becomes a version, a duplicate, or is
+// rejected. Idempotent: rows with an outcome are not looked at again, and a
+// version is identified by its content.
 
-// What is known about one invoice number while the stage runs.
 interface KnownInvoice {
   id: string;
   partnerId: string;
-  // In the order the versions replaced each other; the last is current.
-  // A version is referred to by the source row it came from.
+  // In replacement order; the last is current. Referred to by source row.
   versions: KnownVersion[];
-  // Source row of a version to that version's id.
   versionIdByRow: Map<string, string>;
 }
 
-// A row that passed validation, waiting to be placed.
 interface Candidate {
   row: RawRecord;
   record: InvoiceRecord;
@@ -61,8 +51,7 @@ async function loadKnownInvoices(
     known.set(invoice.invoiceNo, entry);
     byId.set(invoice.id, entry);
   }
-  // Each new version replaces the current one, so the order of the version
-  // numbers is the order of replacement.
+  // Version numbers are in the order of replacement.
   const versions = await InvoiceVersion.findAll({
     order: [['versionNo', 'ASC']],
     transaction,
@@ -120,7 +109,6 @@ export async function loadInvoices(
       );
     };
 
-    // Files in the order they arrived: the first export before a later one.
     const files = await SourceFile.findAll({
       where: { kind: 'invoices' },
       order: [['landedAt', 'ASC']],
@@ -133,9 +121,8 @@ export async function loadInvoices(
         transaction,
       });
 
-      // First pass: check every row on its own, and collect the usable
-      // ones by invoice number. The rows of one number are placed together,
-      // because one of them may correct another.
+      // First pass: check each row and collect the usable ones by invoice
+      // number. They are placed together, because one may correct another.
       const byInvoiceNo = new Map<string, Candidate[]>();
       for (const row of rows) {
         counts.rows += 1;
@@ -160,7 +147,6 @@ export async function loadInvoices(
         byInvoiceNo.set(result.value.invoiceNo, group);
       }
 
-      // Second pass: place the rows of each invoice number.
       for (const [invoiceNo, candidates] of byInvoiceNo) {
         const candidateByRow = new Map(
           candidates.map((candidate) => [candidate.row.id, candidate]),
@@ -180,8 +166,7 @@ export async function loadInvoices(
           ) as Candidate;
 
           if (placement.kind === 'duplicate') {
-            // The same content again: nothing new, and nothing to report
-            // twice.
+            // Nothing new, and nothing to report twice.
             await row.update(
               { outcome: 'duplicate', duplicateOfId: placement.of },
               { transaction },
@@ -217,8 +202,7 @@ export async function loadInvoices(
             known.set(invoiceNo, invoice);
             counts.invoices += 1;
           } else if (invoice.partnerId !== partnerId) {
-            // A later row moves the invoice to another partner. The
-            // invoice's partner is part of its identity; this is refused.
+            // The invoice's partner is part of its identity.
             await reject(row, 'partner_differs_from_invoice', [
               finding('error', 'partner_differs_from_invoice', {
                 field: 'Partnernr',

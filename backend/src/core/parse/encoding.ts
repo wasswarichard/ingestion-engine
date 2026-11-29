@@ -5,13 +5,9 @@ export interface DecodedText {
   encoding: TextEncoding;
 }
 
-// Turns the bytes of a file into text and says which encoding they were in.
-//
-// One file of the export is not UTF-8. Decoding it as UTF-8 does not fail
-// by default; it silently replaces every umlaut. So UTF-8 is tried strictly
-// (any invalid byte is an error), and only then the bytes are read as
-// Windows-1252, the single-byte encoding of German Windows systems, in
-// which every byte is a character and decoding cannot fail.
+// Decoding the one non-UTF-8 file as UTF-8 does not fail by default; it
+// silently replaces every umlaut. So UTF-8 is tried strictly first, then
+// Windows-1252, in which every byte is a character.
 export function decodeText(bytes: Uint8Array): DecodedText {
   try {
     // The decoder also removes the byte order mark that some programs put

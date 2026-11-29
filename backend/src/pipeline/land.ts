@@ -14,17 +14,15 @@ import { RawRecord } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
 import { StageFailure, type StageCounts } from './stage.js';
 
-// Stage 1, Land: register each file of a batch and store every row of it
-// exactly as it arrived, before anything interprets it.
+// Stage 1: register each file of a batch and store every row as it arrived.
 
 interface LandableRow {
   lineNo: number;
   raw: string;
-  // The row's values by column name; null when it could not be split.
+  // Null when the row could not be split.
   fields: Record<string, unknown> | null;
 }
 
-// A file read and split, ready to be written.
 interface ReadFile {
   file: PlannedFile;
   sha256: string;
@@ -39,9 +37,8 @@ function sha256(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
-// Reads one file and splits it into rows. Throws a StageFailure when the
-// file cannot be used at all; a single bad row is not a reason to fail and
-// is landed like any other, to be rejected by the next stage.
+// A bad file throws; a single bad row does not, and is landed like any
+// other to be rejected by the next stage.
 async function readExportFile(
   exportDir: string,
   file: PlannedFile,
@@ -93,8 +90,7 @@ async function readExportFile(
   };
 }
 
-// Writes one file and its rows. Returns false when a file with the same
-// bytes has been landed before: then nothing is written.
+// Returns false when the same bytes were landed before.
 async function writeFile(
   sequelize: Sequelize,
   transaction: Transaction,
@@ -145,12 +141,8 @@ async function writeFile(
   return true;
 }
 
-// Lands every file of one batch.
-//
-// All files are read and checked first. If any of them cannot be used, the
-// stage fails before a single row is written. Then each file is written in
-// one transaction: a file is in the database completely, with all its
-// rows, or not at all.
+// All files are read and checked first: if any cannot be used, nothing is
+// written. Then one transaction per file.
 export async function landBatch(
   sequelize: Sequelize,
   tenantId: string,

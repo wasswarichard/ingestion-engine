@@ -6,7 +6,6 @@ import type {
 import { Column, DataType, Model, Table } from 'sequelize-typescript';
 import { idColumn } from './columns.js';
 
-// One reference rate for one day and currency.
 @Table({ tableName: 'fx_rate' })
 export class FxRate extends Model<
   InferAttributes<FxRate>,
@@ -18,7 +17,6 @@ export class FxRate extends Model<
   @Column({ type: DataType.UUID, allowNull: false })
   declare tenantId: string;
 
-  // A date without time: "2026-03-17".
   @Column({ type: DataType.DATEONLY, allowNull: false })
   declare rateDate: string;
 

@@ -1,6 +1,5 @@
-// Which files an export consists of, how they group into batches, and which
-// columns each must have. This is what is specific to the old system's
-// export format; everything after landing works on what these files hold.
+// What is specific to the old system's export: its files, how they group
+// into batches, and the columns each must have.
 
 export type SourceFileKind =
   | 'partners'
@@ -20,7 +19,7 @@ export interface Batch {
   files: PlannedFile[];
 }
 
-// The first export: every one of these must be present.
+// Every one of these must be present.
 const BASE_FILES: PlannedFile[] = [
   { name: 'chart_of_accounts.csv', kind: 'chart_of_accounts' },
   { name: 'partners.csv', kind: 'partners' },
@@ -29,14 +28,12 @@ const BASE_FILES: PlannedFile[] = [
   { name: 'bank_transactions.json', kind: 'bank_transactions' },
 ];
 
-// A later export of invoices, named by the day it was taken.
 const DELTA_FILE = /^invoices_delta_(\d{4}-\d{2}-\d{2})\.csv$/;
 
 export const BASE_BATCH = 'base';
 
-// The columns a file must have to be read at all. More columns are fine: a
-// source system that adds one does not break the load. A missing one does,
-// before anything is written.
+// More columns are fine; a missing one fails the load before anything is
+// written.
 export const REQUIRED_COLUMNS: Record<SourceFileKind, string[]> = {
   partners: [
     'partner_no',
@@ -71,15 +68,11 @@ export const REQUIRED_COLUMNS: Record<SourceFileKind, string[]> = {
 };
 
 export interface ExportPlan {
-  // In loading order: the first export, then each later one by date.
   batches: Batch[];
-  // Base files that are not in the folder.
   missing: string[];
-  // Files in the folder that are not part of an export (a README, say).
   ignored: string[];
 }
 
-// Sorts the names found in the export folder into batches.
 export function planExport(fileNames: string[]): ExportPlan {
   const present = new Set(fileNames);
   const baseNames = new Set(BASE_FILES.map((file) => file.name));
@@ -112,7 +105,6 @@ export function planExport(fileNames: string[]): ExportPlan {
   };
 }
 
-// The required columns that a header does not have.
 export function missingColumns(
   kind: SourceFileKind,
   header: string[],

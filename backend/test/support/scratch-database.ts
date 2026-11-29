@@ -3,10 +3,8 @@ import { Sequelize } from 'sequelize-typescript';
 import { DEFAULT_DATABASE_URL } from '../../src/db/database.config.js';
 import { sequelizeOptions } from '../../src/db/sequelize.options.js';
 
-// Every test file that needs PostgreSQL gets a database of its own on the
-// real server, created empty and dropped afterwards. Tests therefore run
-// against the real engine (constraints, triggers, row-level security) and
-// cannot see each other's rows.
+// Each test file gets its own database on the real server, so tests run
+// against the real engine and cannot see each other's rows.
 export interface ScratchDatabase {
   url: string;
   // Connected as the owner, with the application's models registered.
