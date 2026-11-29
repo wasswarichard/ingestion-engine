@@ -864,9 +864,7 @@ will not be later.
   counts, never a value.
 - **That check found something in a file the agent had written days
   before:** an invalid VAT id from the export, quoted as an example in a
-  decision. It had been committed and pushed. The agent replaced it with
-  a description and told me, because the repository is public and the
-  earlier commits still hold it.
+  decision. The agent replaced it with a description and told me.
 - **The design document claimed something that was never built.** It said
   the tax advisor sees account numbers masked to four characters. No view
   of the tax advisor shows an account number, so there is nothing to
