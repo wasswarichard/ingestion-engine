@@ -1,6 +1,8 @@
 import { AccountMapping } from './account-mapping.model.js';
 import { Account } from './account.model.js';
 import { BankTransaction } from './bank-transaction.model.js';
+import { DecisionAnswer } from './decision-answer.model.js';
+import { Decision } from './decision.model.js';
 import { FxRate } from './fx-rate.model.js';
 import { ImportRun } from './import-run.model.js';
 import { InvoiceVersion } from './invoice-version.model.js';
@@ -20,6 +22,8 @@ export {
   Account,
   AccountMapping,
   BankTransaction,
+  Decision,
+  DecisionAnswer,
   FxRate,
   ImportRun,
   Invoice,
@@ -54,4 +58,6 @@ export const models = [
   PostingHold,
   BankTransaction,
   PaymentMatch,
+  Decision,
+  DecisionAnswer,
 ];

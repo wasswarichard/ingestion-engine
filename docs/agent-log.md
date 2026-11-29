@@ -445,3 +445,37 @@ will not be later.
 - **Hand-calculated expectations held.** The new verify expectations (5
   entries, 4,855.00; 18 rows loaded; 2,594.00) were worked out on paper
   from the fixture before the tests ran, and all passed first time.
+
+### 20. Decisions, first half (B8a, 2026-11-29)
+
+- **I said "follow the requirements" and the agent picked the wrong
+  document.** It read that as the customer document, found that its own
+  migration (which I had approved) made an answer final while the customer
+  document promises that a decision can be changed, and reworked it. What
+  I meant was the job description's list of core experience. Both led to
+  real changes: answers are now a history and can be replaced (D64), and
+  the plan moved background work to a queue (D66). The agent should have
+  asked which requirements; one question would have been cheaper than a
+  guess that happened to be useful.
+- **A migration changed after I approved it.** The change is the one
+  above: the trigger that refused a second answer is gone,
+  `decision_answer` is new. The agent flagged it for a second look
+  instead of letting the earlier approval cover it.
+- **Tried on the real export before any test was written.** Six decisions
+  raised, as predicted from the data findings (5 descriptions, 1 for the
+  cent). After all six: no invoice waits, 71 payments wait (38 in dollars,
+  33 without an invoice number), which is exactly what B8b is for.
+- **Nine older tests failed, and each was read before it was changed.**
+  Seven failed because the behaviour changed on purpose (a sixth stage, a
+  thirteenth check, a mapping must name its decision, a booking key with a
+  counter). Reading the new check for the eighth found a real fault: it
+  accepted another tenant's decision as covering this tenant's invoices.
+  Fixed, with a test that fails without the fix.
+- **Coverage fell to 99.66 percent and the gate still exited 0.** The
+  agent noticed from the numbers, not from the exit code, and removed the
+  two branches (one unreachable fallback, one compiler artefact) without
+  an ignore comment. The coverage gate's floor is 90 percent, so it would not have
+  caught this; raising a floor is my decision, not the agent's.
+- **Two of the agent's own new tests contained leftovers** (an unused
+  helper, a statement whose error was swallowed). It removed them before
+  running, unprompted, after rereading what it had just written.

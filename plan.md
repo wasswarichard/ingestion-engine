@@ -265,24 +265,50 @@ The books:
       B7 was in progress, which was set aside for it) Rename the four
       migrations merged as `001` to `004` to timestamp names. No change to
       what they do.
-- [ ] B7 (written 2026-11-29, in review) Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
+- [x] B7 (7942b3d and 2b712f2, pull requests 14 and 15 merged 2026-11-29) Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
       and T5 as proposals; bank total invariant; open items equal 1200 and
       3300.
-- [ ] B8 Decisions: the queue, evidence, preview, apply in one transaction
-      (store the choice, then Post and Match for what it unlocks), stored
-      rule reused on the next run; applying twice is a no-op.
-- [ ] B9 Runs: batches (the first export, then each delta on request),
-      the background worker, stage status, advisory lock, resume;
-      kill-between-stages test; two-starts-at-once test; the failure
-      message.
+- [x] B8a Decisions, first half (B8 split on 2026-11-29: it was two
+      increments' worth): the `decision` and `decision_answer` tables;
+      raising decisions from what waits; the two kinds that unlock the most
+      (an expense account per supplier description, 5 decisions for 136
+      invoices; and the one-cent difference, 1 decision for 24); applying a
+      decision in one transaction with the Post and Match steps; a preview
+      that runs the same code and rolls back; an answer can be replaced by
+      a later one, which reverses what the first booked and books it
+      again, as the customer document promises.
+- [ ] B8b Decisions, second half: the exchange-rate account for the 38
+      dollar payments, the 33 payments that name no invoice, the
+      overpayments and reduced invoices (acknowledged), the duplicate
+      partner and the partner without a country.
+- [ ] B9 Background jobs on a queue (changed 2026-11-29 at the owner's
+      request, to match the role's "queues, safe retries and recovery from
+      partial failures"; it replaces the in-process worker of D25): BullMQ
+      on Redis through `@nestjs/bullmq`; one job per batch; a job is
+      retried with backoff, and a retry is safe because every stage is
+      idempotent and a finished stage is skipped; `import_run` and
+      `run_stage` stay the record the interface reads; one load at a time
+      per tenant; a load killed between stages is picked up again; a
+      failure after the last attempt is recorded for the finance lead.
+      Tests against real Redis and PostgreSQL: a retry after a failing
+      stage, a kill between stages, two starts at once.
+- [ ] P1 Performance (added 2026-11-29, for the role's "diagnose expensive
+      queries, processing bottlenecks"): the invoice and posting stages
+      write row by row and take about 5 seconds each on the real export.
+      Measure where the time goes, batch the writes, and record before and
+      after; `EXPLAIN` for the report queries with the indexes they use.
 - [ ] B10 Reports: trial balance, open items with ageing, quality summary,
       lineage query; `docs/results.md` generated from the database.
 
 What the finance lead sees:
 
-- [ ] A1 API: NestJS controllers for the read endpoints and the decision
-      endpoint, zod validation, typed errors, a guard for the two roles;
-      supertest tests.
+- [ ] A1 API (extended 2026-11-29 for the role's "permissions, validation
+      and handling concurrent requests"): NestJS controllers for the read
+      endpoints, starting a load, and previewing and making a decision; zod
+      validation of every input; typed errors; a guard for the two roles,
+      enforced on the server; readiness (database and queue) beside
+      liveness. Tests with supertest, including two decisions on the same
+      subject at the same moment and two loads started at once.
 - [ ] U1 UI shell and overview: run status per stage, what loaded, what did
       not, what waits; loading, error and empty states; the failed-run
       banner.
@@ -362,7 +388,29 @@ run being visible and resumable, the one command, the six documents.
 - Node 24 is required by the generators' tooling; the machine's default may
   be older (`nvm use`).
 
+## How the job description's core experience is covered (2026-11-29)
+
+| Core experience | Where it shows | State |
+| --- | --- | --- |
+| TypeScript, Node.js, React, PostgreSQL | the whole stack | done |
+| Relational modelling, SQL, indexes, transactions, reviewed migrations | eight hand-written migrations; constraints, triggers, row-level security; one transaction per stage | done; query optimisation in P1 |
+| Application services and APIs: permissions, validation, concurrent requests | A1 | planned |
+| Imports and background jobs: queues, safe retries, recovery from partial failures | idempotent stages and resume are done; the queue is B9 | queue planned |
+| Production debugging, monitoring, performance | structured logs are done; readiness in A1; P1 | partly done |
+| Automated tests against real databases and other service dependencies | every database test runs on real PostgreSQL; Redis from B9 | done for PostgreSQL |
+| Practical use of AI in software: checking outputs, controlling access to customer data | today only described in the design; see O6 | open decision |
+| Daily use of AI coding agents, with responsibility for review and verification | `CLAUDE.md`, `plan.md`, `docs/agent-log.md`, one reviewed pull request per increment | done |
+
 ## Open decisions (mine to make; defaults apply until I say otherwise)
+
+- O6 A model at runtime? Default: no (D08). The alternative that would show
+  the role's "practical use of AI": a model suggests an expense account for
+  a supplier description that has none. It sees only the description text
+  and the account names of the chart, never a partner or an amount; its
+  answer is checked against the chart; it is shown as a proposal on the
+  decision and books nothing until the finance lead approves. Off unless an
+  API key is configured, and local-model capable. It would replace D08 and
+  cost about one increment.
 
 - O1 Hand-in date. Default: 2026-12-01.
 - O2 Export in Git? Default: no; `export/` is gitignored, and the reviewer
@@ -378,6 +426,7 @@ run being visible and resumable, the one command, the six documents.
   readable by anyone; making it private is one setting.
 
 ## Left out (filled as we go)
+
 
 - Real authentication and user management.
 - A model at runtime.

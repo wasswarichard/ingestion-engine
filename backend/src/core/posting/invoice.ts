@@ -65,6 +65,9 @@ export interface PostingContext {
   expenseAccountFor(description: string): string | undefined;
   rateFor(currency: string, date: IsoDate): RateOfDay | undefined;
   accountExists(account: string): boolean;
+  // How a gross that is a cent away from net plus VAT is booked: the
+  // finance lead's answer, or null while there is none.
+  centTreatment: 'add_to_net' | null;
 }
 
 export interface PlannedLine {
@@ -144,8 +147,8 @@ export function planInvoicePosting(
   if (invoice.gross === 0) {
     return { kind: 'nothing' };
   }
-  if (invoice.gross !== invoice.net + invoice.vat) {
-    // How the cent is booked is the finance lead's decision.
+  const offByACent = invoice.gross !== invoice.net + invoice.vat;
+  if (offByACent && context.centTreatment === null) {
     return hold('gross_off_by_one_cent');
   }
   if (invoice.vatRate === 0 && invoice.vat !== 0) {
@@ -219,5 +222,8 @@ export function planInvoicePosting(
   if (missing !== undefined) {
     return hold('account_not_in_chart', { account: missing.account });
   }
-  return { kind: 'post', ruleId: rule.ruleId, lines };
+  // With the treatment 'add_to_net', gross and VAT are booked as stated
+  // and net is what remains, which is what the lines above already do.
+  const ruleId = offByACent ? `${rule.ruleId}+CENT` : rule.ruleId;
+  return { kind: 'post', ruleId, lines };
 }

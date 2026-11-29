@@ -108,6 +108,7 @@ describe('verifying an export', () => {
         'resolve',
         'post',
         'match',
+        'decide',
       ]);
       expect(result.stages[3].counts).toMatchObject({ posted: 2, held: 1 });
       await withTenant(db.sequelize, tenantId, async (transaction) => {
@@ -120,6 +121,7 @@ describe('verifying an export', () => {
         expect(run?.finishedAt).toBeInstanceOf(Date);
         const stages = await RunStage.findAll({ transaction });
         expect(stages.map((stage) => stage.status)).toEqual([
+          'done',
           'done',
           'done',
           'done',
@@ -214,6 +216,7 @@ describe('verifying an export', () => {
         ['Every bank transaction is booked once, or held', true],
         ['The bank account in the books agrees with the statement', true],
         ['Every matched payment is booked in full', true],
+        ['Everything that waits for a decision has one', true],
         ['Every line on receivables or payables names its partner', true],
       ]);
       const detail = Object.fromEntries(
@@ -279,6 +282,24 @@ describe('verifying an export', () => {
 
       expect(await failing()).toEqual([
         'Every valid invoice version is booked once, or held, or zero',
+      ]);
+    });
+
+    it('finds an invoice that waits for a decision nobody was asked for', async () => {
+      await runBatch(db.sequelize, tenantId, files.dir, 'base');
+      const other = await ensureTenant(db.sequelize, 'other', 'Other GmbH');
+      // Another tenant's decision about the same thing does not count.
+      await db.sequelize.query(
+        `INSERT INTO decision (tenant_id, kind, subject_key, status)
+         SELECT $1, kind, subject_key, status FROM decision`,
+        { bind: [other] },
+      );
+      await db.sequelize.query(`DELETE FROM decision WHERE tenant_id = $1`, {
+        bind: [tenantId],
+      });
+
+      expect(await failing()).toEqual([
+        'Everything that waits for a decision has one',
       ]);
     });
 
@@ -388,7 +409,7 @@ describe('verifying an export', () => {
         'base',
         'delta-2026-10-31',
       ]);
-      expect(report.checks).toHaveLength(12);
+      expect(report.checks).toHaveLength(13);
       expect(report.checks.at(-1)).toEqual({
         name: 'Loading everything a second time changes nothing',
         ok: true,
@@ -459,13 +480,13 @@ describe('verifying an export', () => {
         '  land     files 5, rows 17, filesAlreadyLanded 0',
       );
       expect(lines.filter((line) => line.startsWith('  PASS  '))).toHaveLength(
-        12,
+        13,
       );
       expect(lines).toContain('  PASS  Every journal entry balances');
       expect(lines).toContain(
         '        3 entries; debits 2,594.00, credits 2,594.00',
       );
-      expect(lines.at(-1)).toBe('Result: all 12 checks passed');
+      expect(lines.at(-1)).toBe('Result: all 13 checks passed');
     });
 
     it('prints the failure and returns 1', async () => {

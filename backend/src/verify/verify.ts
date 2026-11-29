@@ -6,6 +6,7 @@ import { migrateUp } from '../db/migrate.js';
 import { sequelizeOptions } from '../db/sequelize.options.js';
 import { ensureTenant } from '../db/tenant.js';
 import { matchBank } from '../pipeline/bank.js';
+import { raiseDecisions } from '../pipeline/decide.js';
 import { loadInvoices } from '../pipeline/invoices.js';
 import { landBatch } from '../pipeline/land.js';
 import { loadMasterData } from '../pipeline/master-data.js';
@@ -90,6 +91,7 @@ async function verifyIn(
     await loadInvoices(sequelize, tenantId);
     await postInvoices(sequelize, tenantId);
     await matchBank(sequelize, tenantId);
+    await raiseDecisions(sequelize, tenantId);
   }
   const after = await snapshot(sequelize);
   checks.push(compareSnapshots(before, after));

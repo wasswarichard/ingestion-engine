@@ -101,7 +101,8 @@ makes "account 1200 equals the customer open items" true by construction.
 
 | Table | Holds | Key |
 | --- | --- | --- |
-| `decision` | kind, a stable subject key (for example `expense_account:<description>`, `overpayment:<tx_id>`), the evidence shown, the proposal, the choice, who, when; a changed decision is a new row that names the one it replaces | one open decision per subject key |
+| `decision` | kind, a stable subject key (for example `expense_account:<description>`, `one_cent_difference`), the evidence shown, the proposal, and the current answer with who and when | one decision per subject key |
+| `decision_answer` | every answer ever given to a decision, numbered; never changed | unique (decision, number) |
 
 The subject key is a fact from the data, not a database id, so a decision
 made once is found again after any re-run and on the next export.
@@ -201,10 +202,20 @@ block anything, because the facts are booked either way and only the
 follow-up is open: the 18 overpayments, and the 4 invoices that were
 reduced after they had been paid in full.
 
-Applying a decision is one transaction: store the choice (for a mapping,
-also the rule row), then run the Post and Match steps for the items it
-unlocks. Because those steps are idempotent, "apply" is the same code path
-as the pipeline and cannot book anything twice.
+Applying a decision is one transaction: store the answer (for a mapping,
+also the rule row, which names the decision), then run the Post, Match and
+Decide steps. Because those steps are idempotent, "apply" is the same code
+path as the pipeline and cannot book anything twice. The decision row is
+locked first, so the same answer sent twice at the same moment books once.
+
+The preview runs that same transaction and rolls it back, so it cannot
+differ from what applying does. What it returns is counts and the accounts
+whose balance changes, before and after.
+
+An answer can be replaced. The new answer is stored beside the old one;
+the live bookings made under the old answer are reversed and booked again
+under the new one, in the same transaction. Payments already matched to
+those invoices stay where they are.
 
 ## 6. Matching rules
 

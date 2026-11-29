@@ -171,6 +171,26 @@ const CHECKS: Check[] = [
       WHERE matched.n > 0`,
   },
   {
+    // What waits for an account or for the cent must be in front of the
+    // finance lead as a question.
+    name: 'Everything that waits for a decision has one',
+    sql: `
+      SELECT count(*) FILTER (WHERE NOT EXISTS (
+               SELECT 1 FROM decision d
+               WHERE d.tenant_id = h.tenant_id
+                 AND d.subject_key = CASE h.reason
+                 WHEN 'gross_off_by_one_cent' THEN 'one_cent_difference'
+                 ELSE 'expense_account:' || c.description END))::int AS violations,
+             count(*) || ' invoices wait; '
+             || (SELECT count(*) FROM decision WHERE status = 'open') || ' decisions open, '
+             || (SELECT count(*) FROM decision WHERE status = 'decided') || ' decided' AS detail
+      FROM posting_hold h
+      JOIN invoice_current c ON c.id = h.invoice_version_id
+      WHERE h.released_at IS NULL
+        AND (h.reason = 'gross_off_by_one_cent'
+             OR (h.reason = 'no_account_mapping' AND c.description IS NOT NULL))`,
+  },
+  {
     name: 'Every line on receivables or payables names its partner',
     sql: `
       SELECT count(*) FILTER (WHERE l.partner_id IS NULL)::int AS violations,

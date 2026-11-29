@@ -28,6 +28,10 @@ export class AccountMapping extends Model<
   @Column({ type: DataType.TEXT, allowNull: false })
   declare source: MappingSource;
 
+  // Set exactly when the source is a decision.
+  @Column({ type: DataType.UUID })
+  declare decisionId: CreationOptional<string | null>;
+
   @Column({ type: DataType.DATE })
   declare createdAt: CreationOptional<Date>;
 }
