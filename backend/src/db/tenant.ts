@@ -1,6 +1,9 @@
 import type { Sequelize, Transaction } from 'sequelize';
 import { QueryTypes } from 'sequelize';
-import { APP_ROLE, TENANT_SETTING } from '../../migrations/001-foundation.js';
+import {
+  APP_ROLE,
+  TENANT_SETTING,
+} from '../../migrations/20261129102540-foundation.js';
 
 // One unit of work for one tenant, in one transaction. The connection gives
 // up the owner's rights and becomes the application role, so row-level

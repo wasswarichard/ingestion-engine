@@ -9,7 +9,7 @@ import { idColumn } from './columns.js';
 export type RawRecordOutcome = 'loaded' | 'duplicate' | 'rejected';
 
 // The database refuses any change to the row, and lets its outcome be
-// written once (migration 001).
+// written once (the foundation migration).
 @Table({ tableName: 'raw_record' })
 export class RawRecord extends Model<
   InferAttributes<RawRecord>,

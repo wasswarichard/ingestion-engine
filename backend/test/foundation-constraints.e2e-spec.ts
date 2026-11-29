@@ -15,7 +15,7 @@ import {
 const HASH_A = 'a'.repeat(64);
 const HASH_B = 'b'.repeat(64);
 
-describe('what the database itself refuses (migration 001)', () => {
+describe('what the database itself refuses (the foundation migration)', () => {
   let db: ScratchDatabase;
   let tenantId: string;
   let runId: string;

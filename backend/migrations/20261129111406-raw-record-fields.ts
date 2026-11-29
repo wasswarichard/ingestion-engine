@@ -3,7 +3,7 @@ import type { Migration, MigrationContext } from './types.js';
 
 // A row's values by column name, split once at landing and stored beside
 // its text: no later stage needs the file's header again. NULL when the row
-// could not be split. The write-once trigger of 001 is extended to cover it.
+// could not be split. The write-once trigger of the foundation migration is extended to cover it.
 
 const FUNCTION_HEADER = `
   CREATE OR REPLACE FUNCTION raw_record_write_once() RETURNS trigger
@@ -41,7 +41,7 @@ async function up({ queryInterface, transaction }: MigrationContext) {
 }
 
 async function down({ queryInterface, transaction }: MigrationContext) {
-  // The function as migration 001 created it, then the column.
+  // The function as the foundation migration created it, then the column.
   await queryInterface.sequelize.query(`${FUNCTION_HEADER}${FUNCTION_FOOTER}`, {
     transaction,
   });
@@ -49,7 +49,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
 }
 
 export const migration: Migration = {
-  name: '003-raw-record-fields',
+  name: '20261129111406-raw-record-fields',
   up,
   down,
 };

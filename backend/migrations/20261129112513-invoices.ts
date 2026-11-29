@@ -1,5 +1,5 @@
 import { DataTypes, literal } from 'sequelize';
-import { APP_ROLE } from './001-foundation.js';
+import { APP_ROLE } from './20261129102540-foundation.js';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
 
@@ -167,4 +167,8 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await queryInterface.dropTable('invoice', { transaction });
 }
 
-export const migration: Migration = { name: '004-invoices', up, down };
+export const migration: Migration = {
+  name: '20261129112513-invoices',
+  up,
+  down,
+};

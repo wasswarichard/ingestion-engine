@@ -255,12 +255,16 @@ The books:
 - [x] R1 (ebe57b0, pull request 11 merged 2026-11-29) Trim comments in the merged code (added 2026-11-29 at the owner's
       request): keep a comment only when it says why; no behaviour change,
       all gates unchanged. Its own pull request, directly after B6.
-- [ ] V1 (written 2026-11-29, in review; it also brings `runBatch`, the
+- [x] V1 (405bd33, pull request 12 merged 2026-11-29; it also brings `runBatch`, the
       function that takes a batch through its stages and records the run
       as done or failed, forward from B9) `npm run verify` (moved out of B6): the pipeline on the real
       export into a scratch database, then the invariants: every entry
       balances, rows add up per file, every valid version is booked or held,
       a second run changes nothing.
+- [ ] R2 (written 2026-11-29, in review; added at the owner's request while
+      B7 was in progress, which was set aside for it) Rename the four
+      migrations merged as `001` to `004` to timestamp names. No change to
+      what they do.
 - [ ] B7 Bank: load transactions; tiers T1 to T3 and T6 with postings; T4
       and T5 as proposals; bank total invariant; open items equal 1200 and
       3300.

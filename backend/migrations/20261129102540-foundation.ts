@@ -255,4 +255,8 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   // The role is not dropped: other databases on the server may use it.
 }
 
-export const migration: Migration = { name: '001-foundation', up, down };
+export const migration: Migration = {
+  name: '20261129102540-foundation',
+  up,
+  down,
+};
