@@ -378,7 +378,8 @@ same day after all (D101) and is `npm run smoke`.
   id, never a name or an account number.
 
 **Where the build differs from the customer document** (which was written
-first and is left as written):
+first; it was shortened at the end, D102, and what it promises is left as
+written):
 
 - **A payment lower than the invoice** is booked as a part payment and the
   rest stays open, by rule. The document said the finance lead decides.
