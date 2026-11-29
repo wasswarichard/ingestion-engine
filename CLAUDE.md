@@ -32,8 +32,10 @@ file is wrong: tell me, then follow the case study.
   is documented. Part of the work is finding out what the data says."
 - `.local/job-description.pdf` — the role. We follow it: its stack and its
   priorities decide every "which way?" question (section 2).
-- `docs/data-findings.md` — what profiling found, with counts. It is the
-  spec of the data's problems; a finding without a count is not a finding.
+- `docs/data-findings.md` — what profiling found, with counts and the
+  outcome of each finding (rule, decision or note). It is the spec of the
+  data's problems; a finding without a count is not a finding, and equal
+  counts are not proof that two findings are the same rows.
 - `plan.md` — where we are and what is next.
 
 Agent F's files (`requirements/`, `export/`) are **never edited**. The engine
@@ -126,8 +128,8 @@ commit subject.
 You never run `git commit` or `git push` on your own. When an increment is
 done and green, stop, show me the diff and the gate output, and wait. I say
 "commit" for that specific change; then commit, push the branch and open
-the pull request in one step. One review covers one commit. (Open decision
-O4 in plan.md: whether the pull request replaces this local review.)
+the pull request in one step. One review covers one commit. I merge on
+GitHub myself (confirmed 2026-11-29); never run `gh pr merge`.
 
 ### What is committed (different from the course)
 

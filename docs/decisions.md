@@ -191,3 +191,51 @@ and under "Left out" in `plan.md`.
 - **Reason:** the brief asks for it "written before you build". A version
   quietly adjusted to match the result would hide exactly what the reader
   wants to see: what was intended and what was cut.
+
+## D18 — The `corrected` row is the valid version of an invoice (2026-11-29)
+
+Where one invoice number has an `open` and a `corrected` row with different
+amounts, the `corrected` row replaces the other, whatever their order.
+
+- **Reason:** evidence from the bank, not the word. Of the 12 such pairs in
+  the first export, 10 were paid, all 10 at the corrected amount
+  (`docs/data-findings.md`, Q1).
+- **Rejected:** taking the later row in the file (the order varies), or
+  asking the finance lead 12 times for something the data answers.
+- **Limit:** a correction that arrives after the invoice was paid at the old
+  amount (5 in the second export) is booked, and the resulting difference is
+  the finance lead's decision.
+
+## D19 — A lower payment is a partial payment, not a discount (2026-11-29)
+
+The payment is booked against the invoice and the remainder stays open.
+
+- **Reason:** all 55 lower payments are exactly half of the invoice; none
+  has the size of a cash discount, and the chart has no discount account
+  (`docs/data-findings.md`, Q2).
+- **Rejected:** writing the difference off, or a decision per payment.
+
+## D20 — Expense accounts by description: 13 rules, 5 decisions (2026-11-29)
+
+Supplier invoices are assigned to an account by their description through a
+table. 13 descriptions have one obvious account in the customer's chart; 5
+do not and are put to the finance lead once each. The answer is stored as a
+rule and applies to every invoice with that description, now and in later
+exports.
+
+- **Reason:** 18 descriptions cover all 450 supplier invoices. A table that
+  a person can read and correct is the whole problem; nothing here needs a
+  model, and a model's choice could not be defended to a tax advisor.
+- **Rejected:** a default account for whatever is unclear. It would make the
+  books look complete while hiding 141 unreviewed invoices.
+
+## D21 — What is not derivable is booked as exported and noted (2026-11-29)
+
+260 outgoing invoices carry 7 percent VAT, and 11 zero-rated invoices go to
+a customer without a valid VAT id. Both are booked exactly as the old
+system had them and listed for the tax advisor.
+
+- **Reason:** the migration's job is to carry the books over faithfully and
+  to make what is questionable visible. Changing a tax rate is not a
+  decision a migration tool may take.
+- **Rejected:** "fixing" the rate or refusing the rows.
