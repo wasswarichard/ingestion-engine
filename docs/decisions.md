@@ -239,3 +239,62 @@ system had them and listed for the tax advisor.
   to make what is questionable visible. Changing a tax rate is not a
   decision a migration tool may take.
 - **Rejected:** "fixing" the rate or refusing the rows.
+
+## D22 — What needs a decision waits; it is not booked with a guess (2026-11-29)
+
+An invoice with no account mapping, a row with the one-cent difference, a
+US dollar payment, a payment that names no invoice: none of them is booked
+until the finance lead has decided. The overview shows them as waiting and
+the bank total as "booked plus waiting".
+
+- **Reason:** a provisional booking looks exactly like a real one in a
+  balance. The finance lead has to stand behind every number, so a number
+  nobody decided must not be among them. It also makes the effect of a
+  decision visible: five mapping decisions book 141 invoices.
+- **Cost accepted:** the books are incomplete until about ten decisions are
+  made, and the pipeline must be able to continue after each one.
+- **Rejected:** booking with the proposed account and a "provisional" flag.
+
+## D23 — A decision is applied by the pipeline's own steps (2026-11-29)
+
+Applying a decision stores the choice and then runs the Post and Match
+steps for the items it unlocks, in one transaction.
+
+- **Reason:** there is one way a booking comes into existence, and it is
+  idempotent. A second code path for "decided" bookings would be a second
+  place to get them wrong, and to book them twice.
+- **Rejected:** decision handlers that write journal entries directly.
+
+## D24 — One export is one batch; the second is started by the finance lead (2026-11-29)
+
+Starting the system loads the first export. Each later
+`invoices_delta_<date>.csv` is a batch of its own, loaded on request and in
+date order.
+
+- **Reason:** "the export will arrive again" is something the finance lead
+  does and watches, with the books before and after. Loading both at start
+  would hide the most important behaviour of the system.
+- **Rejected:** loading every file found at start.
+
+## D25 — The worker runs inside the backend, with a table and a lock (2026-11-29)
+
+Runs and stages are rows; the worker is a loop in the backend process; an
+advisory lock per tenant ensures one load at a time, and a run found
+`running` with a free lock is a crashed run and is resumed.
+
+- **Reason:** one customer and one load at a time. The lock is released by
+  the database when the process dies, so a crash cannot leave a load
+  blocked forever.
+- **Rejected:** a queue service (one more thing to run and to explain); a
+  "running" flag alone (a crash would leave it set).
+
+## D26 — Open items are computed from the journal, not stored (2026-11-29)
+
+Lines on the receivables and payables accounts carry the partner and the
+invoice. An invoice's open amount is the sum of its lines.
+
+- **Reason:** "account 1200 equals the open items" is then true by
+  construction, and an overpayment is simply a line with a partner and no
+  invoice.
+- **Rejected:** an `open_amount` column updated on every payment: a second
+  source of truth that can drift from the journal.
