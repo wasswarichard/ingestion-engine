@@ -492,3 +492,73 @@ transactions, the file is refused.
 - **Not landed:** the statement's two header fields (the company's own
   account number and currency). No row depends on them yet; they are read
   when the bank stage needs them.
+
+## D40 — A row's values are split once, at landing, and stored beside its text (2026-11-29)
+
+Migration 003 adds `raw_record.fields`: for a CSV row its values by column
+name, for a bank transaction its JSON object, NULL when the row could not
+be split. The write-once trigger covers it like the text.
+
+- **Reason:** the stage after landing needs "the value in column X". With
+  only the original line stored, it would have needed the file's header and
+  separator again, which are not in the database. Splitting once at landing
+  also means no later stage parses CSV at all.
+- **How it came up:** a gap in the design, found when writing the second
+  stage. Landing (already merged) was changed to fill the column.
+- **Rejected:** storing the header on the file and re-splitting each line in
+  every stage; reading the file from disk again after landing (the database
+  is the source once a file is landed).
+
+## D41 — A row is rejected only when it cannot be used; otherwise it is loaded and reported (2026-11-29)
+
+A partner without a valid partner number, a name or a known type is
+rejected. A partner with a missing country, an implausible VAT id or a
+failing account-number checksum is loaded, and the finding is recorded
+against its row.
+
+- **Reason:** an invoice can be booked for a partner whose VAT id is wrong,
+  but not for a partner that was thrown away. Rejecting on quality would
+  turn four questionable partners into dozens of rejected invoices.
+- **Accounts and rates are stricter:** one that cannot be read is rejected,
+  because a booking on an unnamed account or a conversion at a guessed rate
+  is worse than a visible gap.
+- **Checksum failures are information, not warnings:** 160 of 161 fail in
+  this export. A warning on almost every row would bury the four that
+  matter.
+
+## D42 — The same key with different content is refused; the first stays (2026-11-29)
+
+If a second row has the partner number, account number or rate day of a
+loaded record: the same content makes it a duplicate; different content
+makes it a rejected row with the reason `conflicts_with_loaded_record`.
+
+- **Reason:** which of two contradicting rows is right is not something the
+  import can know. Overwriting would change master data silently; keeping
+  the first and showing the conflict leaves the choice to a person.
+- **Left out, stated:** master data is not versioned. A partner that
+  legitimately changes in a later export shows up as such a conflict for
+  the finance lead to resolve, not as a new version.
+
+## D43 — Findings are codes about one source row, without the offending value (2026-11-29)
+
+An issue is `(source row, code, severity, detail)`. The detail names the
+field or the other record involved; it never repeats the value that is
+wrong.
+
+- **Reason:** the code is stable for tests and for counting; the sentence
+  shown to the finance lead belongs to the interface. Leaving the value out
+  means an issue can be listed, logged and exported without carrying
+  customer data; the value is one click away, on the row itself.
+- **Simpler than first designed:** the design spoke of a finding on "a row
+  or a record". Every record points to its source row, so the row alone is
+  enough.
+
+## D44 — VAT ids are checked for plausibility, not against each country's format (2026-11-29)
+
+A VAT id must be the country's two letters followed by 8 to 12 letters or
+digits, and match the partner's country.
+
+- **Reason:** that catches what is in this data (`DE12345`, `n/a`) with a
+  rule that fits in one line. Whether an id really exists can only be
+  answered by the tax authority's service, which this system does not call.
+- **Left out, stated:** per-country formats and online validation.

@@ -11,6 +11,7 @@ import {
   createScratchDatabase,
   type ScratchDatabase,
 } from './support/scratch-database.js';
+import { ALL_MIGRATIONS } from './support/migrations.js';
 
 describe('the application over HTTP', () => {
   let dir: string;
@@ -48,7 +49,7 @@ describe('the application over HTTP', () => {
       { type: QueryTypes.SELECT },
     );
 
-    expect(applied.map((row) => row.name)).toEqual(['001-foundation']);
+    expect(applied.map((row) => row.name)).toEqual(ALL_MIGRATIONS);
   });
 
   it('answers the health check under the /api prefix', async () => {

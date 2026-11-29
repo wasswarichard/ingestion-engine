@@ -60,8 +60,8 @@ the tenant of the current transaction. Money is `BIGINT` cents.
 | `import_run` | one load of one batch of files: status, times | at most one unfinished run per tenant |
 | `run_stage` | each stage of a run: status, times, counts, error | unique (run, stage) |
 | `source_file` | name, kind, size, SHA-256, detected encoding, row count | unique (tenant, sha256) |
-| `raw_record` | one row as it arrived: file, line, raw text, and the hash of that text; and its outcome, written once: `loaded`, `duplicate` (of which row) or `rejected` (why) | unique (file, line) |
-| `issue` | a typed finding on a row or record: code, severity, detail | unique (subject, code) |
+| `raw_record` | one row as it arrived: file, line, raw text, the hash of that text, and its values by column name (split once at landing); and its outcome, written once: `loaded`, `duplicate` (of which row) or `rejected` (why) | unique (file, line) |
+| `issue` | a finding about one source row: a stable code, a severity (info, warning, error) and what is needed to explain it, never the offending value | unique (row, code) |
 
 **Master data.**
 

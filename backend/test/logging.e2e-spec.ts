@@ -9,6 +9,7 @@ import {
   createScratchDatabase,
   type ScratchDatabase,
 } from './support/scratch-database.js';
+import { ALL_MIGRATIONS } from './support/migrations.js';
 
 interface Line {
   level: string;
@@ -72,8 +73,8 @@ describe('what the application logs', () => {
     expect(line).toMatchObject({
       level: 'log',
       context: 'MigrationRunner',
-      count: 1,
-      migrations: ['001-foundation'],
+      count: ALL_MIGRATIONS.length,
+      migrations: ALL_MIGRATIONS,
     });
   });
 

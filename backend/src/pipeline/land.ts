@@ -20,6 +20,8 @@ import { StageFailure, type StageCounts } from './stage.js';
 interface LandableRow {
   lineNo: number;
   raw: string;
+  // The row's values by column name; null when it could not be split.
+  fields: Record<string, unknown> | null;
 }
 
 // A file read and split, ready to be written.
@@ -81,7 +83,14 @@ async function readExportFile(
         `${missing.join(', ')}.`,
     );
   }
-  return { ...common, rows: csv.table.rows };
+  return {
+    ...common,
+    rows: csv.table.rows.map((row) => ({
+      lineNo: row.lineNo,
+      raw: row.raw,
+      fields: row.values,
+    })),
+  };
 }
 
 // Writes one file and its rows. Returns false when a file with the same
@@ -128,6 +137,7 @@ async function writeFile(
         lineNo: row.lineNo,
         raw: row.raw,
         rowHash: sha256(row.raw),
+        fields: row.fields,
       })),
       { transaction },
     );

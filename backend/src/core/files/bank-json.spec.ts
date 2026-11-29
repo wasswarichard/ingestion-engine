@@ -29,8 +29,16 @@ const STATEMENT = [
 describe('splitBankJson', () => {
   it('returns each transaction with the line it starts on and its own text', () => {
     expect(records(STATEMENT)).toEqual([
-      { lineNo: 5, raw: '{\n   "id": "TX1",\n   "amount": "10.00"\n  }' },
-      { lineNo: 9, raw: '{\n   "id": "TX2",\n   "amount": "-5.00"\n  }' },
+      {
+        lineNo: 5,
+        raw: '{\n   "id": "TX1",\n   "amount": "10.00"\n  }',
+        fields: { id: 'TX1', amount: '10.00' },
+      },
+      {
+        lineNo: 9,
+        raw: '{\n   "id": "TX2",\n   "amount": "-5.00"\n  }',
+        fields: { id: 'TX2', amount: '-5.00' },
+      },
     ]);
   });
 
@@ -53,8 +61,8 @@ describe('splitBankJson', () => {
     const text = '{"transactions":[{"id":"A"},{"id":"B"}]}';
 
     expect(records(text)).toEqual([
-      { lineNo: 1, raw: '{"id":"A"}' },
-      { lineNo: 1, raw: '{"id":"B"}' },
+      { lineNo: 1, raw: '{"id":"A"}', fields: { id: 'A' } },
+      { lineNo: 1, raw: '{"id":"B"}', fields: { id: 'B' } },
     ]);
   });
 
@@ -120,7 +128,9 @@ describe('splitBankJson', () => {
     const text =
       '{"transactions": [\n {"id": "A"}\n],\n "currency": "EUR", "extra": [{"id": "not one"}]}';
 
-    expect(records(text)).toEqual([{ lineNo: 2, raw: '{"id": "A"}' }]);
+    expect(records(text)).toEqual([
+      { lineNo: 2, raw: '{"id": "A"}', fields: { id: 'A' } },
+    ]);
   });
 
   it('is not misled by the word transactions inside a value or a nested object', () => {
