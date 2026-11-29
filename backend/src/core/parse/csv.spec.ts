@@ -155,6 +155,16 @@ describe('parseCsv', () => {
     },
   );
 
+  it('refuses a header in which a column name appears twice, without quoting it', () => {
+    const result = parseCsv('account,name, account \r\n1200,Bank,1200\r\n');
+
+    expect(result).toEqual({
+      ok: false,
+      reason: 'duplicate_column',
+      detail: 'column 3 has the same name as column 1',
+    });
+  });
+
   it('refuses a file that cannot be split into rows at all', () => {
     const result = parseCsv('a;b\r\n1;"never closed\r\n');
 

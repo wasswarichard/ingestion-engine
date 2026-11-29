@@ -87,7 +87,9 @@ export function proposedExpenseAccount(
   description: string,
   accountExists: (account: string) => boolean,
 ): { account: string } | null {
-  const account = EXPENSE_PROPOSALS[description];
+  const account = Object.hasOwn(EXPENSE_PROPOSALS, description)
+    ? EXPENSE_PROPOSALS[description]
+    : undefined;
   return account !== undefined && accountExists(account) ? { account } : null;
 }
 

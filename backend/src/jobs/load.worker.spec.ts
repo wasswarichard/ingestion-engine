@@ -1,4 +1,4 @@
-import { failureFields } from './load.worker.js';
+import { failureFields, STALLED_TOO_OFTEN } from './load.worker.js';
 
 const job = (attemptsMade: number) => ({
   id: 'load_t_base',
@@ -30,6 +30,12 @@ describe('failureFields', () => {
     error.name = 'UnrecoverableError';
 
     expect(failureFields(job(1), error, 3)).toMatchObject({ willRetry: false });
+  });
+
+  it('says that a load given up after too many takeovers will not be tried again', () => {
+    expect(
+      failureFields(job(1), new Error(STALLED_TOO_OFTEN), 3),
+    ).toMatchObject({ willRetry: false });
   });
 
   it('never carries the message of the error', () => {

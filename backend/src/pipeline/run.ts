@@ -55,3 +55,25 @@ export async function setRunStatus(
     ),
   );
 }
+
+/** What the finance lead reads when a load was interrupted too often. */
+export const ABANDONED_FAILURE =
+  'The load was interrupted several times and has been stopped. Nothing was half-booked; it can be started again.';
+
+/**
+ * Marks a load that is recorded as running, but that nothing runs any
+ * more, as failed. A run that has ended, as done or as failed, is left as
+ * it is.
+ */
+export async function abandonRun(
+  sequelize: Sequelize,
+  tenantId: string,
+  batch: string,
+): Promise<void> {
+  await withTenant(sequelize, tenantId, (transaction) =>
+    ImportRun.update(
+      { status: 'failed', error: ABANDONED_FAILURE, finishedAt: new Date() },
+      { where: { batch, status: 'running' }, transaction },
+    ),
+  );
+}

@@ -77,6 +77,20 @@ function hold(
 }
 
 /**
+ * The reasons a payment waits that only the finance lead can resolve, by
+ * saying whose payment it is: it names no invoice, or what it names cannot
+ * be paid by it. Every other reason resolves itself or needs the export.
+ */
+export const ASSIGNABLE_REASONS = [
+  'no_invoice_reference',
+  'unknown_invoice',
+  'direction_does_not_fit',
+  'currency_differs',
+  'nothing_open_on_invoice',
+  'amounts_do_not_add_up',
+];
+
+/**
  * Decides what a bank transaction pays. It is matched only by the invoice
  * numbers its reference names. A payment is never assigned to the nearest
  * invoice, and a lower payment is never treated as a discount.
@@ -86,9 +100,29 @@ function hold(
  * @returns A match when every named invoice is known, fits the payment's
  *   direction and currency, is booked and has something open, and, for
  *   several invoices, the payment equals the sum of what is open. Otherwise
- *   a fee, an on-account payment or a hold with its reason.
+ *   a fee, a hold with its reason, or, when the finance lead has said whose
+ *   payment it is and it cannot be matched, a payment on account.
  */
 export function planPayment(
+  payment: PaymentToMatch,
+  invoiceByNo: (invoiceNo: string) => InvoiceToPay | undefined,
+  answers: MatchingAnswers,
+): PaymentPlan {
+  const plan = matchByReference(payment, invoiceByNo, answers);
+  if (
+    plan.kind !== 'hold' ||
+    answers.onAccount === null ||
+    !ASSIGNABLE_REASONS.includes(plan.reason)
+  ) {
+    return plan;
+  }
+  if (payment.currency !== BOOK_CURRENCY && !answers.foreignCurrency) {
+    return hold('foreign_currency_payment', { currency: payment.currency });
+  }
+  return { kind: 'on_account', partnerType: answers.onAccount };
+}
+
+function matchByReference(
   payment: PaymentToMatch,
   invoiceByNo: (invoiceNo: string) => InvoiceToPay | undefined,
   answers: MatchingAnswers,
@@ -99,22 +133,11 @@ export function planPayment(
       payment.amount < 0 &&
       payment.counterpartyIban === null &&
       FEE_REFERENCES.includes((payment.reference ?? '').trim());
-    if (isFee) {
-      return { kind: 'fee' };
-    }
-    if (answers.onAccount === null) {
-      return hold('no_invoice_reference');
-    }
+    return isFee ? { kind: 'fee' } : hold('no_invoice_reference');
   }
   if (payment.currency !== BOOK_CURRENCY && !answers.foreignCurrency) {
     // Where the exchange-rate difference goes is not decided yet.
     return hold('foreign_currency_payment', { currency: payment.currency });
-  }
-  if (numbers.length === 0) {
-    return {
-      kind: 'on_account',
-      partnerType: answers.onAccount as PartnerType,
-    };
   }
 
   const paid = cents(Math.abs(payment.amount));

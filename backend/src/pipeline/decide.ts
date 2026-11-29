@@ -18,6 +18,7 @@ import {
   proposedExpenseAccount,
   reducedKey,
 } from '../core/decisions/kinds.js';
+import { ASSIGNABLE_REASONS } from '../core/matching/payment.js';
 import { Account, Partner } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
 import type { StageCounts } from './stage.js';
@@ -181,7 +182,8 @@ export async function raiseDecisionsIn(
     });
   }
 
-  // One per payment that names no invoice: whose is it?
+  // One per payment no rule can place (it names no invoice, or what it
+  // names cannot be paid by it): whose is it?
   const unassigned = await select<{
     tx_id: string;
     booking_date: string;
@@ -189,12 +191,14 @@ export async function raiseDecisionsIn(
     currency: string;
     counterparty_name: string | null;
     reference: string | null;
+    reason: string;
   }>(
     `SELECT t.tx_id, t.booking_date, t.amount_cents, t.currency,
-            t.counterparty_name, t.reference
+            t.counterparty_name, t.reference, h.reason
      FROM posting_hold h
      JOIN bank_transaction t ON t.id = h.bank_transaction_id
-     WHERE h.released_at IS NULL AND h.reason = 'no_invoice_reference'
+     WHERE h.released_at IS NULL
+       AND h.reason IN (${ASSIGNABLE_REASONS.map((reason) => `'${reason}'`).join(', ')})
      ORDER BY t.tx_id`,
   );
   const partners = await Partner.findAll({ transaction });
@@ -210,6 +214,7 @@ export async function raiseDecisionsIn(
         currency: row.currency,
         counterpartyName: row.counterparty_name,
         reference: row.reference,
+        reason: row.reason,
         candidates,
       },
       // Only where the name fits exactly one partner.

@@ -24,7 +24,11 @@ import { WorkerModule } from '../src/jobs/worker.module.js';
 import { landBatch } from '../src/pipeline/land.js';
 import { loadMasterData } from '../src/pipeline/master-data.js';
 import { runBatch, UNEXPECTED_FAILURE } from '../src/pipeline/run-batch.js';
-import { findOrCreateRun, setRunStatus } from '../src/pipeline/run.js';
+import {
+  ABANDONED_FAILURE,
+  findOrCreateRun,
+  setRunStatus,
+} from '../src/pipeline/run.js';
 import { runStage } from '../src/pipeline/stage.js';
 import {
   createScratchDatabase,
@@ -316,6 +320,58 @@ describe('loads as background jobs', { timeout: 30_000 }, () => {
     expect(counts).toEqual({ partners: 2, invoices: 3 });
   });
 
+  it('stops a load that is interrupted too often, and says so', async () => {
+    // Two workers in a row that take the load and never answer again.
+    const stopsAfterTaking = () =>
+      new Worker<LoadJobData>(
+        LOAD_QUEUE,
+        async () => {
+          const importRun = await findOrCreateRun(
+            db.sequelize,
+            tenantId,
+            'base',
+          );
+          await setRunStatus(db.sequelize, tenantId, importRun.id, 'running');
+          await new Promise(() => undefined);
+        },
+        {
+          connection: config.connection,
+          prefix: config.prefix,
+          lockDuration: config.lockDurationMs,
+          stalledInterval: config.lockDurationMs,
+          maxStalledCount: 1,
+        },
+      );
+    const active = async () =>
+      (await (await queue.getJob(loadJobId(tenantId, 'base')))?.getState()) ===
+      'active';
+    const first = stopsAfterTaking();
+    await loads.start(tenantId, 'base');
+    await until('the first worker has the load', active);
+    await first.close(true);
+    const second = stopsAfterTaking();
+    await until(
+      'the second worker has taken it over',
+      async () =>
+        (await active()) &&
+        ((await queue.getJob(loadJobId(tenantId, 'base')))?.stalledCounter ??
+          0) >= 1,
+    );
+    await second.close(true);
+
+    // One takeover is allowed here; this would be the second.
+    await start(WorkerModule, { ...config, attempts: 1 });
+    await jobGone();
+    await until(
+      'the run is recorded as failed',
+      async () => (await run())?.status === 'failed',
+    );
+
+    expect((await run())?.error).toBe(ABANDONED_FAILURE);
+    expect((await loads.start(tenantId, 'base')).queued).toBe(true);
+    await done();
+  });
+
   describe('one load per tenant at a time', () => {
     it('waits while another load of the tenant runs, without counting an attempt', async () => {
       let release: () => void = () => undefined;
@@ -473,6 +529,30 @@ describe('loads as background jobs', { timeout: 30_000 }, () => {
       await expect(gate.ready({ attempts: 1, intervalMs: 1 })).rejects.toThrow(
         /not current/,
       );
+    });
+
+    it('logs it, and goes on, when a given-up load cannot be recorded', async () => {
+      const moduleRef = await start(WorkerModule);
+      const lines: unknown[][] = [];
+      moduleRef.useLogger({
+        log: () => undefined,
+        warn: () => undefined,
+        error: (...line: unknown[]) => lines.push(line),
+      });
+      // Reached in: the database refusing this write cannot be provoked
+      // through the queue. A tenant id that is no id makes it refuse.
+      const worker = moduleRef.get(LoadWorker) as unknown as {
+        giveUp(data: LoadJobData): Promise<void>;
+      };
+
+      await expect(
+        worker.giveUp({ tenantId: 'not-an-id', batch: 'base' }),
+      ).resolves.toBeUndefined();
+
+      expect(JSON.stringify(lines)).toContain(
+        'Could not record a load as given up',
+      );
+      expect(JSON.stringify(lines)).not.toContain('not-an-id');
     });
 
     it('logs a lost connection to the queue by its kind only', async () => {

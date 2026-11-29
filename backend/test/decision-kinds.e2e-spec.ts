@@ -250,6 +250,7 @@ describe('the other kinds of decision', () => {
         currency: 'EUR',
         counterpartyName: 'Weber Systeme',
         reference: 'Rechnung',
+        reason: 'no_invoice_reference',
         candidates: ['K00002'],
       },
       expect.objectContaining({ candidates: ['K00003', 'K00004'] }),
@@ -378,6 +379,15 @@ describe('the other kinds of decision', () => {
 
       expect(effect).toEqual(NOTHING_BOOKED);
       expect(await holds()).toContain('TX1: no_exchange_rate');
+      // No question can supply a rate: the check counts it as what the
+      // export lacks, and passes.
+      const checks = await runChecks(db.sequelize);
+      expect(checks.filter((check) => !check.ok)).toEqual([]);
+      expect(
+        checks.find(
+          (check) => check.name === 'Everything that waits is accounted for',
+        )?.detail,
+      ).toContain('1 for what the export lacks');
     });
 
     it('moves the difference when the account is changed, and nothing else', async () => {
@@ -535,6 +545,47 @@ describe('the other kinds of decision', () => {
       });
     });
 
+    it.each([
+      // An invoice that does not exist; money received for a supplier's
+      // invoice; more than one number and a sum that does not fit.
+      ['RE-2026-09999', '100.00', 'unknown_invoice'],
+      ['RE-2026-00002 RE-2026-00003', '100.00', 'amounts_do_not_add_up'],
+    ])(
+      'is asked about, and goes on account, when it names %s and cannot pay it',
+      async (reference, amount, reason) => {
+        await load([{ id: 'TX9', amount, name: 'Weber Systeme', reference }]);
+
+        expect(await holds()).toContain(`TX9: ${reason}`);
+        expect((await decisionFor('payment:TX9')).subject).toMatchObject({
+          reason,
+          candidates: ['K00002'],
+        });
+        expect(await failing()).toEqual([]);
+
+        await answer('payment:TX9', { partnerNo: 'K00002' });
+
+        expect(await bookings('TX9')).toEqual([
+          'PAY-ACCT: 1800 debit 10000, 1200 credit 10000 (K00002)',
+        ]);
+        expect(await holds()).not.toContain(`TX9: ${reason}`);
+        expect(await failing()).toEqual([]);
+      },
+    );
+
+    it('is noticed by the check when it waits for a reason nobody foresaw', async () => {
+      await load();
+
+      await db.sequelize.query(
+        `UPDATE posting_hold SET reason = 'mystery'
+         WHERE reason = 'no_invoice_reference'
+           AND bank_transaction_id = (SELECT id FROM bank_transaction WHERE tx_id = 'TX5')`,
+      );
+
+      expect(await failing()).toEqual([
+        'Everything that waits is accounted for',
+      ]);
+    });
+
     it('is noticed by the check when it waits and nobody is asked', async () => {
       await load();
 
@@ -543,7 +594,7 @@ describe('the other kinds of decision', () => {
       );
 
       expect(await failing()).toEqual([
-        'Everything that waits for a decision has one',
+        'Everything that waits is accounted for',
       ]);
     });
   });
@@ -741,6 +792,17 @@ describe('the other kinds of decision', () => {
       expect(await answer(subjectKey, choice)).toEqual(preview);
     }
     expect(await failing()).toEqual([]);
+  });
+
+  it('sees a row changed in place, not only a row added', async () => {
+    await load();
+    const before = await snapshot(db.sequelize);
+
+    await db.sequelize.query(
+      `UPDATE decision SET subject = '{}' WHERE subject_key = 'overpayments'`,
+    );
+
+    expect(await snapshot(db.sequelize)).not.toBe(before);
   });
 
   it('asks nothing twice when the export is loaded again', async () => {

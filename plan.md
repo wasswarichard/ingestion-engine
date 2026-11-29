@@ -301,43 +301,21 @@ The books:
       name; `//` comments only for why; Swagger at `/api/docs`, with a test
       that fails when a route has no summary or no typed answer. Comments
       only, apart from Swagger: shown by a diff with comments removed.
-- [ ] F1 Findings from the documentation pass (added 2026-11-29; found by
-      reading every file to document it, none reproduced by running; each
-      is confirmed with a failing test before it is fixed, or dismissed
-      with a reason in the decision log):
-      - Waiting without a question: holds for other reasons than the five
-        the check knows (unknown invoice, direction, currency differs,
-        nothing open, amounts do not add up, no rate, account missing)
-        raise no decision and the check passes (`verify/checks.ts`,
-        `pipeline/decide.ts`).
-      - "A second load changes nothing" compares counts and totals, not
-        rows; an open decision's evidence is rewritten on every run.
-      - The tenant lock holds one connection while the load uses others:
-        a pool of one would wait for itself (`db/tenant-lock.ts`).
-      - A load whose worker dies twice is failed by the queue, not taken
-        over again (BullMQ's default of one takeover); `willRetry` in the
-        log is derived, not what the queue decided.
-      - Starting the same load twice at the same moment queues it once but
-        tells both callers it was queued (`jobs/loads.service.ts`).
-      - `REDIS_URL`: TLS (`rediss://`), a database number and
-        percent-encoded credentials are not read (`jobs/jobs.config.ts`).
-      - A merged partner is recorded but read nowhere yet (reports, B10).
-      - `verify` reports any unexpected error as "the export folder could
-        not be read".
-      - Lookups on plain objects accept inherited names (`Art` =
-        `constructor`) in `validate/invoice.ts` and `decisions/kinds.ts`.
-      - A bank charge in a foreign currency skips the foreign-currency
-        hold (`matching/payment.ts`); `shareOf` divides by zero when
-        nothing is open (`money.ts`).
-      - Two differing `corrected` rows of one invoice in one batch, and a
-        correction back to an earlier content (`versions.ts`).
-      - CSV: a blank first line is "empty file"; duplicate header names
-        overwrite each other. Bank JSON: a duplicated `transactions` key.
-      - `docs/design.md` no longer matches the code in four places: stage
-        names (parse and resolve), a seventh stage "Report",
-        `payment_match` certain or decided, a journal entry's run.
-      - `ensureTenant` ignores the name of an existing tenant; the log
-        masks any field called `name`.
+- [x] F1 Findings from the documentation pass (added 2026-11-29; found by
+      reading every file to document it). Each was confirmed with a
+      failing test and fixed, or dismissed with a reason (D75 to D78):
+      fixed: payments that wait for other reasons than "no invoice
+      number" now raise a question, and the check accounts for every
+      waiting item; the second-run check compares content, which at once
+      showed that a finished run was rewritten when run again; a load is
+      taken over as often as it is tried, and one the queue gives up is
+      recorded as failed; the pool is never one connection; `REDIS_URL`
+      with TLS, a database number and encoded credentials; a repeated
+      column name and a repeated or escaped `transactions` list are
+      refused; lookups by a name every object has; `verify` no longer
+      blames the export folder for an unexpected error; `docs/design.md`
+      matches the code again. Left for B10: a merged partner is recorded
+      but read by no report yet.
 - [ ] P1 Performance (added 2026-11-29, for the role's "diagnose expensive
       queries, processing bottlenecks"): the invoice and posting stages
       write row by row and take about 5 seconds each on the real export.

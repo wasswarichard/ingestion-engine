@@ -79,7 +79,13 @@ export async function runBatch(
   batch: string,
 ): Promise<BatchResult> {
   const run = await findOrCreateRun(sequelize, tenantId, batch);
-  await setRunStatus(sequelize, tenantId, run.id, 'running');
+  // A finished run is only read: its stages return their stored counts.
+  // Marking it running again would hide it from a later batch that waits
+  // for it.
+  const finished = run.status === 'done';
+  if (!finished) {
+    await setRunStatus(sequelize, tenantId, run.id, 'running');
+  }
 
   const steps: [
     'land' | 'parse' | 'resolve' | 'post' | 'match' | 'decide',
@@ -94,7 +100,9 @@ export async function runBatch(
   ];
   const stages: BatchResult['stages'] = [];
   try {
-    await requireEarlierBatches(sequelize, tenantId, exportDir, batch);
+    if (!finished) {
+      await requireEarlierBatches(sequelize, tenantId, exportDir, batch);
+    }
     for (const [stage, work] of steps) {
       const counts = await runStage(sequelize, tenantId, run.id, stage, work);
       stages.push({ stage, counts });
@@ -105,6 +113,8 @@ export async function runBatch(
     await setRunStatus(sequelize, tenantId, run.id, 'failed', message);
     throw error;
   }
-  await setRunStatus(sequelize, tenantId, run.id, 'done');
+  if (!finished) {
+    await setRunStatus(sequelize, tenantId, run.id, 'done');
+  }
   return { batch, stages };
 }

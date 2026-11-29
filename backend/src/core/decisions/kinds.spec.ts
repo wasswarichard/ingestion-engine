@@ -59,6 +59,7 @@ describe('proposedExpenseAccount', () => {
     ['AWS Cloud Services Rechnung'],
     ['Hetzner Server Miete'],
     ['Etwas Neues'],
+    ['constructor'],
   ])(
     'proposes nothing for %s, where no account is more plausible than another',
     (description) => {

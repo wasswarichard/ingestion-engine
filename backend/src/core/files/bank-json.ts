@@ -51,16 +51,21 @@ export function splitBankJson(text: string): BankSplitResult {
     };
   }
 
-  const start = findTransactionsArray(text);
-  const records = sliceObjects(text, start);
-  // If the walk and the parser disagree, the file is refused, not part-loaded.
-  if (records.length !== document.transactions.length) {
+  // The parser found the list; the walk must find it too, exactly once.
+  // A key written with an escape, or twice (the parser keeps the last,
+  // silently), is refused: which list is meant is not ours to guess.
+  const arrays = findTransactionsArrays(text);
+  if (arrays.length !== 1) {
     return {
       ok: false,
       reason: 'unexpected_shape',
-      detail: `found ${records.length} transactions in the text, the parser found ${document.transactions.length}`,
+      detail:
+        arrays.length === 0
+          ? 'the list "transactions" could not be found in the text'
+          : 'the list "transactions" appears more than once',
     };
   }
+  const records = sliceObjects(text, arrays[0]);
   return { ok: true, records };
 }
 
@@ -82,20 +87,18 @@ function hasTransactionObjects(
 
 // Looked for outside strings and at depth 1 only, so the same word in a
 // value or a nested object is not mistaken for the key.
-function findTransactionsArray(text: string): number {
+function findTransactionsArrays(text: string): number[] {
+  const starts: number[] = [];
   let depth = 0;
   let index = 0;
-  // No end condition is needed: the key is there, so the loop returns.
-  for (;;) {
+  while (index < text.length) {
     const char = text[index];
     if (char === '"') {
       const end = endOfString(text, index);
-      const isKey =
-        depth === 1 && text.slice(index, end + 1) === TRANSACTIONS_KEY;
-      index = end + 1;
-      if (isKey) {
-        return text.indexOf('[', index) + 1;
+      if (depth === 1 && text.slice(index, end + 1) === TRANSACTIONS_KEY) {
+        starts.push(text.indexOf('[', end) + 1);
       }
+      index = end + 1;
       continue;
     }
     if (char === '{' || char === '[') {
@@ -105,6 +108,7 @@ function findTransactionsArray(text: string): number {
     }
     index += 1;
   }
+  return starts;
 }
 
 // A backslash makes the next character part of the string, quote included.

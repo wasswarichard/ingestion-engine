@@ -150,17 +150,30 @@ describe('splitBankJson', () => {
     expect(JSON.parse(result[0].raw)).toEqual({ id: 'A' });
   });
 
-  it('refuses a statement in which the list appears twice', () => {
-    // JSON.parse keeps the last of two equal keys; the walk finds the
-    // first. They disagree on the number of transactions, so nothing of
-    // the file is loaded.
-    const text =
-      '{"transactions": [{"id": "A"}], "transactions": [{"id": "B"}, {"id": "C"}]}';
+  it.each([
+    // JSON.parse keeps the last of two equal keys. With lists of different
+    // length the count used to give it away; with the same length it did
+    // not, and the first list was read while the parser meant the second.
+    [
+      '{"transactions": [{"id": "A"}], "transactions": [{"id": "B"}, {"id": "C"}]}',
+    ],
+    ['{"transactions": [{"id": "A"}], "transactions": [{"id": "B"}]}'],
+  ])('refuses a statement in which the list appears twice', (text) => {
+    expect(splitBankJson(text)).toEqual({
+      ok: false,
+      reason: 'unexpected_shape',
+      detail: 'the list "transactions" appears more than once',
+    });
+  });
+
+  it('refuses a statement whose list is named with an escape the walk does not read', () => {
+    // The parser reads the key as "transactions"; the text says it otherwise.
+    const text = '{"\\u0074ransactions": [{"id": "A"}]}';
 
     expect(splitBankJson(text)).toEqual({
       ok: false,
       reason: 'unexpected_shape',
-      detail: 'found 1 transactions in the text, the parser found 2',
+      detail: 'the list "transactions" could not be found in the text',
     });
   });
 
