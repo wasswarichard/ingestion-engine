@@ -60,6 +60,14 @@ async function readExportFile(
         `${file.name} could not be read as a bank statement: ${split.detail}.`,
       );
     }
+    // A row is known by its line, so two on one line cannot be told apart.
+    const lines = new Set(split.records.map((record) => record.lineNo));
+    if (lines.size !== split.records.length) {
+      throw new StageFailure(
+        'several_transactions_on_one_line',
+        `${file.name} has several transactions on one line. Each must start on a line of its own, as the bank writes it.`,
+      );
+    }
     return { ...common, rows: split.records };
   }
 

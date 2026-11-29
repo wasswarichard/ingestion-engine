@@ -32,6 +32,12 @@ const DELTA_FILE = /^invoices_delta_(\d{4}-\d{2}-\d{2})\.csv$/;
 
 export const BASE_BATCH = 'base';
 
+const BATCH_NAME = /^(base|delta-\d{4}-\d{2}-\d{2})$/;
+
+export function isBatchName(name: string): boolean {
+  return BATCH_NAME.test(name);
+}
+
 // More columns are fine; a missing one fails the load before anything is
 // written.
 export const REQUIRED_COLUMNS: Record<SourceFileKind, string[]> = {

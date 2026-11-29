@@ -28,11 +28,13 @@ Five properties drive every choice below. Each one is checked by a command
 
 ## 2. The parts
 
-One container runs a NestJS application that serves the JSON API under
-`/api`, the built React application on the same origin, and the import
-pipeline as a background worker in the same process. A second container
-runs PostgreSQL 16, which holds all state. The export folder is mounted
-read-only. Nothing is published beyond localhost and nothing calls out.
+One image, two processes. The application serves the JSON API under
+`/api` and the built React application on the same origin, and puts loads
+on a queue. The worker takes them off the queue and runs the import
+pipeline. PostgreSQL 16 holds all state. Redis holds the queue: which
+batch of which tenant is to be loaded, and nothing of the export. The
+export folder is mounted read-only. Nothing is published beyond localhost
+and nothing calls out.
 
 The backend has one module per concern:
 
@@ -248,14 +250,30 @@ rather than to the nearest rule.
 
 - **Status.** `import_run` and `run_stage` are the truth about a load; the
   interface reads them. A stage is `pending`, `running`, `done` or
-  `failed`, with counts and, on failure, the reason.
-- **One run at a time.** The worker holds a PostgreSQL advisory lock for
-  the tenant while it works. A second start is refused with a message
-  naming the run in progress.
-- **A crash.** The lock disappears with the connection. On start the worker
-  finds a run marked `running` whose lock is free, and resumes it at its
-  first unfinished stage. Since every stage is idempotent, repeating a
-  half-done stage is safe.
+  `failed`, with counts and, on failure, the reason. The job in the queue
+  is only the instruction to do the work and is removed when it ends.
+- **Queued once.** A load is one job whose id is the tenant and the batch
+  (BullMQ on Redis), so starting it twice queues it once.
+- **Safe to run again.** Each stage is one transaction and a finished
+  stage is skipped. Everything below rests on that: a retry, a second
+  delivery or another worker can only continue, never repeat.
+- **A failed attempt.** An unexpected error is tried again, three times in
+  all, waiting 5 seconds and then 10. An error in a file (a `StageFailure`)
+  is not tried again: trying again does not repair a file. After the last
+  attempt the run is `failed` with a reason, and can be started again.
+- **A crash.** A worker renews its claim on the job while it works. When
+  it stops, the claim runs out and another worker takes the job over
+  (within about a minute at the default 30 seconds). The stage that was
+  interrupted had not committed, so it is done again from its start.
+- **One load per tenant at a time.** The worker holds a PostgreSQL
+  advisory lock for the tenant while it works; the database releases it
+  when the worker's connection ends, however it ends. A second load of the
+  same tenant waits and looks again; that is not counted as an attempt.
+- **The order of exports.** A later export corrects an earlier one, so it
+  is refused, with a reason, until every earlier one is loaded.
+- **One process migrates.** The application applies migrations when it
+  starts. The worker changes nothing and waits until the schema is the one
+  its code expects.
 - **A bad file.** A missing column, an unreadable encoding or broken JSON
   fails the Land stage before anything else is written. The message names
   the file, what was expected and what was found. A bad row, in contrast,
@@ -317,7 +335,7 @@ measured by how often its proposal is accepted unchanged.
 | A status column per invoice instead of a journal | "Paid" is then a claim; with a journal it is a sum that can be checked. |
 | Booking unclear items with a default account | The books would look complete and hide what nobody reviewed. |
 | A model to match payments or pick accounts | Not needed for this data, and not defensible to a tax advisor. |
-| A message queue (Redis) for the worker | One customer, one load at a time. A table and a lock do it with nothing new to run. |
+| A queue alone to guarantee "once" | A queue delivers at least once. What makes a second delivery harmless is the idempotent stage, and what keeps two loads of a tenant apart is a lock in the database, where the data is. |
 | Storing only parsed values | The raw row is the evidence and costs little. |
 | A separate web server for the interface | One origin, one port, one command. |
 
@@ -332,9 +350,8 @@ measured by how often its proposal is accepted unchanged.
 - **Larger files.** Reading becomes streaming and landing uses `COPY`;
   stages work in chunks with their position stored in `run_stage`, so a
   resume continues inside a stage, not at its start.
-- **Many loads at once.** The worker moves to its own process and takes
-  runs from the table with `FOR UPDATE SKIP LOCKED`; a queue service only
-  when that is no longer enough.
+- **Many loads at once.** More worker containers of the same image; the
+  queue and the tenant lock already allow it.
 - **Large books.** `journal_line` is partitioned by tenant and year;
   balances that are summed on every request today become maintained
   totals, still verifiable against the lines.

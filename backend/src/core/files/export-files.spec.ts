@@ -1,4 +1,5 @@
 import {
+  isBatchName,
   missingColumns,
   planExport,
   REQUIRED_COLUMNS,
@@ -139,5 +140,23 @@ describe('missingColumns', () => {
     expect(REQUIRED_COLUMNS.invoices).toHaveLength(12);
     expect(missingColumns('partners', [])).toEqual(REQUIRED_COLUMNS.partners);
     expect(missingColumns('invoices', [])).toEqual(REQUIRED_COLUMNS.invoices);
+  });
+});
+
+describe('isBatchName', () => {
+  it.each([['base'], ['delta-2026-10-31']])('accepts %s', (name) => {
+    expect(isBatchName(name)).toBe(true);
+  });
+
+  it.each([
+    ['Base'],
+    ['delta'],
+    ['delta-2026-10-31.csv'],
+    ['delta-31.10.2026'],
+    ['base; DROP TABLE'],
+    ['../base'],
+    [''],
+  ])('refuses %j', (name) => {
+    expect(isBatchName(name)).toBe(false);
   });
 });
