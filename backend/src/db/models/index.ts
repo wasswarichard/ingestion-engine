@@ -1,6 +1,8 @@
 import { Account } from './account.model.js';
 import { FxRate } from './fx-rate.model.js';
 import { ImportRun } from './import-run.model.js';
+import { InvoiceVersion } from './invoice-version.model.js';
+import { Invoice } from './invoice.model.js';
 import { Issue } from './issue.model.js';
 import { Partner } from './partner.model.js';
 import { RawRecord } from './raw-record.model.js';
@@ -12,6 +14,8 @@ export {
   Account,
   FxRate,
   ImportRun,
+  Invoice,
+  InvoiceVersion,
   Issue,
   Partner,
   RawRecord,
@@ -31,4 +35,6 @@ export const models = [
   Account,
   FxRate,
   Issue,
+  Invoice,
+  InvoiceVersion,
 ];

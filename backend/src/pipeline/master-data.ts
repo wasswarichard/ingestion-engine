@@ -1,4 +1,4 @@
-import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
+import type { Sequelize, Transaction } from 'sequelize';
 import type { SourceFileKind } from '../core/files/export-files.js';
 import {
   validateAccount,
@@ -23,6 +23,7 @@ import {
   SourceFile,
 } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
+import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
 
 // Stage 2: validate the master data and load it.
@@ -159,19 +160,6 @@ const partnerLoader: Loader<PartnerRecord> = {
     Partner.create({ ...partner, tenantId, rawRecordId }, { transaction }),
 };
 
-// Checks one row. A row that could not be split into fields at landing
-// cannot be checked at all.
-function validateRow<T>(loader: Loader<T>, row: RawRecord): Validated<T> {
-  if (row.fields === null) {
-    return {
-      ok: false,
-      reason: 'wrong_number_of_fields',
-      findings: [finding('error', 'wrong_number_of_fields')],
-    };
-  }
-  return loader.validate(row.fields);
-}
-
 // Gives every pending row of one kind of file its outcome.
 async function loadKind<T extends object>(
   sequelize: Sequelize,
@@ -201,7 +189,7 @@ async function loadKind<T extends object>(
     });
     for (const row of rows) {
       counts.rows += 1;
-      const result = validateRow(loader, row);
+      const result = validateRow(row, loader.validate);
       let findings = result.findings;
 
       if (!result.ok) {
@@ -252,40 +240,6 @@ async function loadKind<T extends object>(
     }
   }
   return counts;
-}
-
-// Stores findings against a row and returns how many were new. A finding
-// that is already recorded for the row is not stored again: the unique key
-// (row, code) decides, so checking a row twice reports nothing twice.
-async function storeFindings(
-  sequelize: Sequelize,
-  tenantId: string,
-  rawRecordId: string,
-  findings: Finding[],
-  transaction: Transaction,
-): Promise<number> {
-  let added = 0;
-  for (const item of findings) {
-    const inserted = await sequelize.query(
-      `INSERT INTO issue (tenant_id, raw_record_id, code, severity, detail)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (raw_record_id, code) DO NOTHING
-       RETURNING id`,
-      {
-        bind: [
-          tenantId,
-          rawRecordId,
-          item.code,
-          item.severity,
-          JSON.stringify(item.detail),
-        ],
-        type: QueryTypes.SELECT,
-        transaction,
-      },
-    );
-    added += inserted.length;
-  }
-  return added;
 }
 
 // Reports partners that are probably the same company listed twice, as an

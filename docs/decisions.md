@@ -562,3 +562,76 @@ digits, and match the partner's country.
   rule that fits in one line. Whether an id really exists can only be
   answered by the tax authority's service, which this system does not call.
 - **Left out, stated:** per-country formats and online validation.
+
+## D45 — A version is identified by what it says, not by where it stood (2026-11-29)
+
+An invoice version's identity is the SHA-256 of its normalised content:
+number, partner, both dates as ISO text, currency, the three amounts in
+cents, rate, kind, description and status. The pair (invoice, hash) is
+unique in the database.
+
+- **Reason:** this one key does three jobs. A row repeated in the same file
+  is a duplicate. A row that differs only in how a date is written is a
+  duplicate. And when the next export restates an unchanged invoice, it is
+  a duplicate too, without comparing a single field.
+- **Proven on the real export:** 30 duplicates in the first file (24
+  identical, 6 differing in date format) and 60 in the second (48 and 12),
+  the numbers profiling found by other means.
+- **Rejected:** comparing rows field by field against the stored version
+  (the same result with more code); identifying a version by file and line
+  (the next export would look entirely new).
+
+## D46 — The rows of one invoice number are placed together, open before corrected (2026-11-29)
+
+Within a file the rows of one number are taken as a group and placed in the
+order `open`, then `corrected`. A `corrected` row replaces the current
+version; a differing `open` row is a contradiction and replaces nothing.
+
+- **Reason:** the export does not order a pair consistently (the corrected
+  row comes first in half of the twelve), and a version can only name a
+  predecessor that exists. Placing by status makes the result independent
+  of file order; two tests feed the same pair in both orders and get the
+  same versions.
+- **The rule itself is a pure function** (`core/versions.ts`) that knows
+  nothing of the database, so every case is a line in a table of tests.
+
+## D47 — What cannot be booked without guessing is rejected at the door (2026-11-29)
+
+An invoice row is rejected when its number, partner, dates, currency,
+amounts, rate, kind or status cannot be read; when a negative amount is
+called an invoice or a positive one a credit note; when net plus VAT misses
+gross by more than a cent; when its partner is unknown; or when its partner
+does not fit its direction.
+
+- **Reason:** each of these would force a later stage to choose an account
+  or a side by assumption. Rejected rows are few, visible and carry their
+  reason; a wrong booking is neither.
+- **One cent is not a rejection.** 25 invoices have a gross one cent above
+  net plus VAT, and their customers paid that gross. They are loaded with a
+  finding; how the cent is booked is the finance lead's decision (next
+  increment).
+- **On the real export nothing is rejected:** all 1,877 rows become a
+  version or a duplicate.
+
+## D48 — An invoice's partner is part of its identity (2026-11-29)
+
+A later row that carries a known invoice number with a different partner is
+refused.
+
+- **Reason:** the open item of an invoice belongs to a partner. A
+  "correction" that silently moves it to another one would move a debt
+  between customers. That needs a person, not a rule.
+
+## D49 — "Current" is a view, with the caller's rights (2026-11-29)
+
+The valid version of an invoice is the one no other version replaces; the
+view `invoice_current` returns those. It is created with
+`security_invoker`.
+
+- **Reason:** nothing stored has to change when a version is replaced, so
+  history stays append-only. And a PostgreSQL view runs with its owner's
+  rights unless told otherwise: without the option it would have returned
+  every tenant's invoices. A test queries it as a second tenant and gets
+  nothing.
+- **Rejected:** an `is_current` flag (an update on a row that must never be
+  updated).

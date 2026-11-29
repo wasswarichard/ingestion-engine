@@ -281,7 +281,7 @@ Do not ask; apply the rule.
   returns `BIGINT` as a string: the model layer converts it, nothing else
   does). Never a float,
   never `parseFloat`, never `toFixed` for arithmetic. FX rates are integers
-  scaled by 10,000. Rounding happens in one function (`convertToEur`): to
+  scaled by 10,000. Rounding happens in one function (`divideRounded` in `core/money.ts`, behind `convertToEur` and `vatOn`): to
   the nearest cent, a half away from zero, so a credit note mirrors its
   invoice. Dates are ISO text (`2026-03-17`), never a JavaScript `Date`.
 - **The source is evidence and is never changed.** Every file is registered
