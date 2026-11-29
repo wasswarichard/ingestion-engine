@@ -50,6 +50,8 @@ export type Inspect<T> = (sequelize: Sequelize, tenantId: string) => Promise<T>;
  * @param exportDir - The folder that holds the export files.
  * @param inspect - Reads whatever else is wanted from the loaded books,
  *   for the results file. Not called when the export could not be loaded.
+ * @param name - The database to create and drop; a random name unless a
+ *   caller wants to look for it afterwards. Letters, digits and `_` only.
  * @returns The report. An export that cannot be loaded is reported as one
  *   failed check, not thrown.
  */
@@ -57,8 +59,8 @@ export async function verifyExport<T = undefined>(
   serverUrl: string,
   exportDir: string,
   inspect?: Inspect<T>,
+  name = `verify_${randomBytes(8).toString('hex')}`,
 ): Promise<VerifyReport<T>> {
-  const name = `verify_${randomBytes(8).toString('hex')}`;
   const server = new Sequelize(serverUrl, { logging: false });
   await server.query(`CREATE DATABASE ${name}`);
   await server.close();

@@ -304,8 +304,10 @@ in a logged object.
   decides; `tax_advisor` reads the books, the open items and the lineage,
   sees bank account numbers masked to their last four characters, and
   cannot decide.
-- There is no sign-in in this version. The role is chosen in the interface
-  and the system is reachable only from its own machine. This is the first
+- There is no sign-in in this version. The role is chosen in the interface,
+  sent with every call in the header `x-role`, and the system is reachable
+  only from its own machine. A call without a role is refused (401); a
+  role that may not do something is refused (403). This is the first
   thing to replace before a second user exists.
 - Tenant isolation is in the database, not in the queries: a query that
   forgets its filter still returns only its tenant's rows.

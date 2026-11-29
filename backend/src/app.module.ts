@@ -4,12 +4,11 @@
  * runs the loads is a different module, `jobs/worker.module.ts`.
  */
 import { Module } from '@nestjs/common';
+import { ApiModule } from './api.module.js';
 import { DatabaseModule } from './db/database.module.js';
-import { HealthModule } from './health/health.module.js';
-import { JobsModule } from './jobs/jobs.module.js';
 
 /** The root module of the process started without a command. */
 @Module({
-  imports: [DatabaseModule, HealthModule, JobsModule],
+  imports: [DatabaseModule, ApiModule],
 })
 export class AppModule {}

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryTypes } from 'sequelize';
@@ -415,19 +416,30 @@ describe('verifying an export', () => {
   });
 
   describe('verifyExport', () => {
-    const databases = async () => {
+    // Other test files verify at the same time, so each test here names
+    // its database and looks for that one.
+    const mine = () => `verify_test_${randomBytes(6).toString('hex')}`;
+    const exists = async (name: string) => {
       const rows = await db.sequelize.query<{ datname: string }>(
-        `SELECT datname FROM pg_database WHERE datname LIKE 'verify_%'`,
-        { type: QueryTypes.SELECT },
+        'SELECT datname FROM pg_database WHERE datname = $1',
+        { bind: [name], type: QueryTypes.SELECT },
       );
-      return rows.map((row) => row.datname);
+      return rows.length === 1;
     };
 
     it('loads both exports into a database of its own, checks them, and removes it', async () => {
       delta();
-      const before = await databases();
+      const name = mine();
+      let existedMeanwhile = false;
 
-      const report = await verifyExport(DEFAULT_DATABASE_URL, files.dir);
+      const report = await verifyExport(
+        DEFAULT_DATABASE_URL,
+        files.dir,
+        async () => {
+          existedMeanwhile = await exists(name);
+        },
+        name,
+      );
 
       expect(report.ok).toBe(true);
       expect(report.batches.map((batch) => batch.batch)).toEqual([
@@ -440,16 +452,22 @@ describe('verifying an export', () => {
         ok: true,
         detail: 'every table has the same rows with the same content',
       });
-      expect(await databases()).toEqual(before);
+      expect(existedMeanwhile).toBe(true);
+      expect(await exists(name)).toBe(false);
       // Nothing was written to the database this test itself uses.
       expect(await snapshot(db.sequelize)).toMatch(/import_run=0:/);
     });
 
     it('reports a file that cannot be used, and still removes its database', async () => {
       files.write('fx_rates.csv', 'day,currency\r\n2026-03-17,USD\r\n');
-      const before = await databases();
+      const name = mine();
 
-      const report = await verifyExport(DEFAULT_DATABASE_URL, files.dir);
+      const report = await verifyExport(
+        DEFAULT_DATABASE_URL,
+        files.dir,
+        undefined,
+        name,
+      );
 
       expect(report).toEqual({
         batches: [],
@@ -462,7 +480,7 @@ describe('verifying an export', () => {
         ],
         ok: false,
       });
-      expect(await databases()).toEqual(before);
+      expect(await exists(name)).toBe(false);
     });
 
     it('reports an export folder that does not exist', async () => {

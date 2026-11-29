@@ -38,6 +38,6 @@ export class JobsConfigModule {}
     BullModule.registerQueue({ name: LOAD_QUEUE }),
   ],
   providers: [LoadsService],
-  exports: [LoadsService],
+  exports: [LoadsService, BullModule, JobsConfigModule],
 })
 export class JobsModule {}

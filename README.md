@@ -33,7 +33,8 @@ merged; this section is updated with each one.
 | Decisions: raised from what waits, previewed, applied, changed; all eight kinds (expense accounts, the cent, exchange-rate differences, payments without an invoice, overpayments, reduced invoices, the duplicate partner, the missing country) | done |
 | Background jobs: loads on a queue (BullMQ, Redis) with retries, takeover after a crash, one load per tenant at a time | done |
 | Reports (trial balance, open items by age, quality, lineage to file and line) and the generated [results](docs/results.md) | done |
-| API and screens for the finance lead | planned (A1, U1 to U3) |
+| API: loads, books, open items, quality, lineage, decisions; two roles, validated input, typed errors, readiness | done |
+| Screens for the finance lead | planned (U1 to U3) |
 
 ## Who it is for
 
@@ -81,6 +82,15 @@ docker compose exec app node dist/src/main.js load delta-2026-10-31
 The API is documented at <http://localhost:3000/api/docs> (Swagger; the
 OpenAPI document is at `/api/docs-json`). The page is served by the
 application itself and loads nothing from another server.
+
+Every call names who is asking in the header `x-role`: `finance_lead`
+(reads everything, starts loads, decides) or `tax_advisor` (reads the
+books, the open items and the path of a number). There is no sign-in in
+this version; see "Left out". For example:
+
+```bash
+curl -H 'x-role: tax_advisor' http://localhost:3000/api/books/trial-balance
+```
 
 At this stage the page shows that the API is running and that no export has
 been loaded.
