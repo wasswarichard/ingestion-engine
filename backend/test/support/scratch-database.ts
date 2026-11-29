@@ -12,7 +12,10 @@ export interface ScratchDatabase {
   drop(): Promise<void>;
 }
 
-function serverUrl(): string {
+// The server the tests create their databases on: `TEST_DATABASE_URL`, or
+// the Compose database. A test that needs a server uses this one, so that
+// it and its scratch database are never on two different servers.
+export function serverUrl(): string {
   return process.env.TEST_DATABASE_URL ?? DEFAULT_DATABASE_URL;
 }
 

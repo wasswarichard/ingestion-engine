@@ -892,3 +892,32 @@ will not be later.
 - **The customer document was not edited.** It says of itself that it is
   left as written; the five places where the build differs are listed in
   the README under "Left out".
+
+### 34. The rehearsal (Z2, 2026-11-29)
+
+- **A fresh clone, not the working folder.** The agent cloned `main` from
+  GitHub into a new folder and ran everything there, under its own
+  Compose project and ports, because my stack was running on the default
+  ones and holds answers I had given. It removed the clone and its copy
+  of the export afterwards.
+- **It found a defect none of the 29 pull requests had shown.** One test
+  failed in the clone and passed everywhere else. The agent did not run
+  it again until it passed: it read the assertion, saw that the test
+  asked one database server about a database created on another, and
+  that this only shows when the tests are pointed away from the default
+  server. It corrected the test and ran the whole database suite against
+  both servers.
+- **Two alarms during the walkthrough were the agent's own.** A check of
+  the roles answered 200 where 403 was expected, and a script could not
+  find a line of a file. Both were mistakes in its checking commands (a
+  shell that does not split words; line endings). It said so, corrected
+  the commands, and the system's answers were the expected ones. I note
+  it because a wrong check that reports a problem is caught, and a wrong
+  check that reports success is not.
+- **The path of a number was checked against the files, not against the
+  screen.** The screen says an invoice was read from line 1263 of the
+  invoice file. The agent opened that line and compared number and
+  amount, and did the same for the bank transaction.
+- **Not covered by the rehearsal:** the frontend tests did not run in the
+  clone, because the test run stops at the first failing suite. They run
+  in the clean checkout of every commit, this one included.

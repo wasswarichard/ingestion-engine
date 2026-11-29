@@ -360,9 +360,62 @@ Finish:
 - [x] Z1 Documents: design final (including what changes as customer and
       data grow), decision log read through, agent log with scrubbed
       transcripts, results regenerated, "Left out".
-- [ ] Z2 Rehearsal: fresh clone in a new directory, the one command, every
+- [x] Z2 Rehearsal: fresh clone in a new directory, the one command, every
       gate, the walkthrough from the customer document to a decision to a
       number's source; outputs recorded here.
+
+### Rehearsal, 2026-11-29
+
+A fresh clone of `main` (7f0b6fc) in a new folder, under its own Compose
+project and ports (3100, 54339, 63809), because my own stack was running
+on the default ones. Removed afterwards, with its copy of the export.
+
+| Step | Outcome |
+| --- | --- |
+| `docker compose up --build` without the export | exit 1 after 27 s; "Cannot start: The export folder /app/export holds none of the export's files. Put the export you received next to docker-compose.yml as the folder "export" and start again."; worker not started |
+| The same with the export in `export/` | exit 0; all four containers up, application healthy; log: "First export queued" |
+| First export loaded | within 5 seconds of `up`; first export `done`, later export `not_started` |
+| Interface, readiness, API description | 200, 200, 200 |
+| `npm run setup`, `typecheck`, `lint`, `build` | exit 0 |
+| `npm run test` | 924 unit tests pass; of the 442 against the database **1 failed**, see below; the run stopped there, before the frontend tests |
+| `npm run verify` | 14 of 14 checks pass |
+| `npm run mutation` | 97.73 |
+| `npm run results` | exit 0; `docs/results.md` unchanged |
+
+Walkthrough in a browser, as the finance lead:
+
+1. Overview: the first export with its six stages done (3,514 rows; 1,690
+   invoices, 1,530 booked; 1,155 of 1,362 bank transactions booked; 43
+   questions); 6,761 of 6,761 bookings traced to a file and line.
+2. "Start the load" for the export of 2026-10-31: done within 5 seconds;
+   80 new invoices, 5 corrections, 60 repeats; 5 bookings reversed; 4 new
+   questions, 47 in all.
+3. Questions: opened the one about a supplier description with 37
+   invoices waiting. The proposed account was filled in. The preview said
+   37 invoices and 31 payments would be booked and showed four accounts
+   before and after. "Give this answer": the question turned to answered,
+   with the answer, who and when.
+4. Books, that expense account: its balance is the "after" of the
+   preview, to the cent. First line: an invoice, rule `IN-19`,
+   `invoices.csv:1263`.
+5. That invoice: its booking on three accounts, and the payment matched
+   to it by rule `M-EXACT` from `bank_transactions.json:11695`.
+6. Checked against the files themselves: line 1263 of `invoices.csv` is
+   that invoice number with that gross amount; the transaction starting at
+   line 11695 of the bank file has that id and that amount.
+7. As the tax advisor: the books open; the questions answer 403 at the
+   API and the screen says whose part they are; a call without a role
+   answers 401; starting a load answers 403.
+8. No line at level error in the logs of the application or the worker.
+
+**What the rehearsal found.** One test compared two different database
+servers. It asked the tests' own server whether the database of a
+verification existed, while the verification ran on the default server.
+With the default ports both are the same server, so it had always passed;
+in the rehearsal the tests were pointed at another server, as
+`.env.example` describes, and it failed. The test is corrected to use one
+server for both; the 442 tests then pass against either server. The
+system itself was not affected.
 
 Each increment: implement, test, gates, the lenses of CLAUDE.md section 6,
 a line in `docs/decisions.md` for each decision, then review.
