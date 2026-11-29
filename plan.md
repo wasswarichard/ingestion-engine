@@ -252,10 +252,12 @@ The books:
       trying the journal's rules) Journal and posting rules: migration with the balance constraint;
       outgoing, incoming, credit notes, USD; lineage columns; reversal on a
       superseding version; `verify` (balance, counts, re-run).
-- [ ] R1 (written 2026-11-29, in review) Trim comments in the merged code (added 2026-11-29 at the owner's
+- [x] R1 (ebe57b0, pull request 11 merged 2026-11-29) Trim comments in the merged code (added 2026-11-29 at the owner's
       request): keep a comment only when it says why; no behaviour change,
       all gates unchanged. Its own pull request, directly after B6.
-- [ ] V1 `npm run verify` (moved out of B6): the pipeline on the real
+- [ ] V1 (written 2026-11-29, in review; it also brings `runBatch`, the
+      function that takes a batch through its stages and records the run
+      as done or failed, forward from B9) `npm run verify` (moved out of B6): the pipeline on the real
       export into a scratch database, then the invariants: every entry
       balances, rows add up per file, every valid version is booked or held,
       a second run changes nothing.

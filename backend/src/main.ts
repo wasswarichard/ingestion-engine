@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
 import { createLogger } from './logging/logger.js';
+import { main as verifyMain } from './verify/main.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -19,4 +20,15 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
   new Logger('Bootstrap').log('Listening', { port: Number(port) });
 }
-await bootstrap();
+// `node dist/src/main verify` checks an export instead of serving.
+if (process.argv[2] === 'verify') {
+  Logger.overrideLogger(
+    createLogger({
+      ...process.env,
+      LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
+    }),
+  );
+  process.exitCode = await verifyMain(process.env, console.log);
+} else {
+  await bootstrap();
+}

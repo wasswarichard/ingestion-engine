@@ -718,3 +718,27 @@ it restates the code. No long header at the top of a file.
 - **Reason:** the reasoning already lives in this log. Repeating it above
   every function made the code longer to read without saying more, and a
   comment that paraphrases code goes stale the first time the code changes.
+
+## D57 — The books are checked by a command anyone can run (2026-11-29)
+
+`npm run verify` loads the export into a database of its own, runs every
+stage for every batch, and checks the invariants; it exits with 1 if one
+fails.
+
+- **Reason:** the brief says the numbers should be easy to check and that
+  the system will be run on a clean machine. A reviewer should not have to
+  trust a screenshot or read a test: one command prints the counts and
+  whether the books reconcile.
+- **A database of its own:** the check never touches the application's
+  database, can run while the application runs, and leaves nothing behind.
+- **Each check is one SQL statement** returning the number of violations
+  and a line of numbers. Adding an invariant is adding a statement; the
+  code that runs them is a loop.
+- **The second-run check calls the stages directly,** not through the
+  recorded run, which would skip a stage that is already done. The stages
+  themselves have to find nothing left to do.
+- **Honest scope:** bank rows are counted as "not yet processed" until the
+  bank stage exists; they are not yet covered by a check.
+- **Rejected:** verifying inside the test suite only (a reviewer would have
+  to read tests); checking against the application's live database (a
+  check that can be affected by what a user just did proves less).

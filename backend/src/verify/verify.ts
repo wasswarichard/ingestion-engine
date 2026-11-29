@@ -1,0 +1,97 @@
+import { randomBytes } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
+import { Sequelize } from 'sequelize-typescript';
+import { planExport } from '../core/files/export-files.js';
+import { migrateUp } from '../db/migrate.js';
+import { sequelizeOptions } from '../db/sequelize.options.js';
+import { ensureTenant } from '../db/tenant.js';
+import { loadInvoices } from '../pipeline/invoices.js';
+import { landBatch } from '../pipeline/land.js';
+import { loadMasterData } from '../pipeline/master-data.js';
+import { postInvoices } from '../pipeline/post.js';
+import { findOrCreateRun } from '../pipeline/run.js';
+import { runBatch, type BatchResult } from '../pipeline/run-batch.js';
+import { StageFailure } from '../pipeline/stage.js';
+import {
+  compareSnapshots,
+  runChecks,
+  snapshot,
+  type CheckResult,
+} from './checks.js';
+
+export interface VerifyReport {
+  batches: BatchResult[];
+  checks: CheckResult[];
+  ok: boolean;
+}
+
+// Loads an export into a database of its own, created for this run and
+// dropped afterwards, and checks that the books reconcile. It never
+// touches the application's database.
+export async function verifyExport(
+  serverUrl: string,
+  exportDir: string,
+): Promise<VerifyReport> {
+  const name = `verify_${randomBytes(8).toString('hex')}`;
+  const server = new Sequelize(serverUrl, { logging: false });
+  await server.query(`CREATE DATABASE ${name}`);
+  await server.close();
+  const url = new URL(serverUrl);
+  url.pathname = `/${name}`;
+  const sequelize = new Sequelize(url.toString(), sequelizeOptions());
+
+  try {
+    return await verifyIn(sequelize, exportDir);
+  } finally {
+    await sequelize.close();
+    const again = new Sequelize(serverUrl, { logging: false });
+    await again.query(`DROP DATABASE ${name} WITH (FORCE)`);
+    await again.close();
+  }
+}
+
+async function verifyIn(
+  sequelize: Sequelize,
+  exportDir: string,
+): Promise<VerifyReport> {
+  await migrateUp(sequelize);
+  const tenantId = await ensureTenant(sequelize, 'verify', 'Verification');
+
+  const batches: BatchResult[] = [];
+  let batchNames: string[];
+  try {
+    batchNames = planExport(await readdir(exportDir)).batches.map(
+      (batch) => batch.name,
+    );
+    for (const batch of batchNames) {
+      batches.push(await runBatch(sequelize, tenantId, exportDir, batch));
+    }
+  } catch (error) {
+    const loaded: CheckResult = {
+      name: 'The export can be loaded',
+      ok: false,
+      detail:
+        error instanceof StageFailure
+          ? error.message
+          : `The export folder ${exportDir} could not be read.`,
+    };
+    return { batches, checks: [loaded], ok: false };
+  }
+
+  const checks = await runChecks(sequelize);
+
+  // Every stage again, directly, without the "already done" shortcut of a
+  // recorded stage: the stages themselves must find nothing left to do.
+  const before = await snapshot(sequelize);
+  for (const batch of batchNames) {
+    const run = await findOrCreateRun(sequelize, tenantId, batch);
+    await landBatch(sequelize, tenantId, run.id, exportDir, batch);
+    await loadMasterData(sequelize, tenantId);
+    await loadInvoices(sequelize, tenantId);
+    await postInvoices(sequelize, tenantId);
+  }
+  const after = await snapshot(sequelize);
+  checks.push(compareSnapshots(before, after));
+
+  return { batches, checks, ok: checks.every((check) => check.ok) };
+}

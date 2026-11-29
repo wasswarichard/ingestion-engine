@@ -368,3 +368,26 @@ While rereading its own comments the agent found two in a merged migration
 that had become false (a hash described as "after normalisation", an
 encoding named "latin1") and corrected them: a small example of why a
 comment that restates the code is a liability.
+
+### 17. Verify: a test that would have read the real export (2026-11-29)
+
+- **A test reached for the customer's data.** One test of the command
+  checked the default export folder by running the command with no folder
+  given, which made the test load the real `export/` folder. It was caught
+  because that test took over five seconds and timed out; on a machine
+  without the folder it would simply have failed. Either way it broke the
+  rule that tests use synthetic data only. The default is now a small
+  function tested on its own, and no test touches `export/`.
+- **Two expected numbers were wrong, in the test.** The agent wrote "9
+  loaded" and "10 rows" from memory of an earlier fixture; this test's
+  chart of accounts has eight accounts, not two. It recounted by hand
+  (8 accounts, 2 partners, 1 rate, 4 invoice versions) before changing the
+  expectation, instead of pasting the number the code printed.
+- **No new coverage exclusion.** The command needs an entry point that is
+  only run as a process. Rather than adding a file to the coverage
+  exclusions (changing a guard), the agent let the existing entry point,
+  `main.ts`, dispatch on its first argument. One branch that only a bug
+  could reach (the message for "a second run changed something") was made
+  a small pure function so that both outcomes are tested.
+- **On the real export:** all 9 checks pass, from `npm run verify` and
+  from the Docker image alike.

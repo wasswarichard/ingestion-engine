@@ -13,6 +13,7 @@
     "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
     "test": "npm run test --prefix backend && npm run test:e2e --prefix backend && npm run test --prefix frontend",
     "coverage": "npm run test:cov --prefix backend && npm run test:cov --prefix frontend",
-    "build": "npm run build --prefix backend && npm run build --prefix frontend"
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "verify": "npm run verify --prefix backend"
   }
 }

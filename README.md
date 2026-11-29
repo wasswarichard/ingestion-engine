@@ -75,6 +75,7 @@ npm run lint         # oxlint, and prettier on the backend
 npm run test         # backend unit and HTTP tests, frontend tests
 npm run coverage     # the same with the 90 percent threshold
 npm run build        # production builds
+npm run verify       # load export/ into a scratch database and check the books
 ```
 
 To work on both applications with reload:
@@ -86,6 +87,34 @@ npm run dev --prefix frontend          # UI on http://localhost:5173
 
 The UI always calls `/api` on its own origin; in development Vite forwards
 that to the backend.
+
+## Check the numbers yourself
+
+```bash
+npm run verify
+```
+
+or, with nothing but Docker installed:
+
+```bash
+docker compose run --rm app node dist/src/main verify
+```
+
+It loads the export into a database created for the purpose and dropped
+afterwards (the application's own database is not touched), runs every
+stage for every batch, and checks that the books reconcile:
+
+- every landed file has all of its rows, and every row of a processed file
+  has an outcome;
+- every journal entry balances and has at least two lines;
+- every valid invoice version is booked exactly once, or held with a
+  reason, or is zero;
+- every replaced version has had its booking reversed, by an exact mirror;
+- every line on receivables or payables names its partner;
+- loading everything a second time changes nothing.
+
+Each check prints PASS or FAIL with its numbers; the command exits with 1
+if any check fails. It prints counts and totals only, never a row.
 
 ## Logs
 

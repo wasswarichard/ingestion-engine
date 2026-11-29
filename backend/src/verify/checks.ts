@@ -1,0 +1,181 @@
+import { QueryTypes, type Sequelize } from 'sequelize';
+
+export interface CheckResult {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+// Each check is one statement that returns how many violations it found
+// and a line of numbers to show. Zero violations means the check passed.
+interface Check {
+  name: string;
+  sql: string;
+}
+
+const AMOUNT = `'FM999,999,999,990.00'`;
+
+// A version's live booking: an entry for it that is not a reversal and has
+// not been reversed.
+const LIVE_ENTRIES = `
+  (SELECT count(*) FROM journal_entry e
+   WHERE e.invoice_version_id = c.id AND e.reverses_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id))`;
+
+const CHECKS: Check[] = [
+  {
+    name: 'Every landed file has all of its rows',
+    sql: `
+      SELECT count(*) FILTER (WHERE f.row_count <> stored.n)::int AS violations,
+             count(*) || ' files, ' || coalesce(sum(stored.n), 0) || ' rows' AS detail
+      FROM source_file f
+      CROSS JOIN LATERAL (SELECT count(*) AS n FROM raw_record r
+                          WHERE r.source_file_id = f.id) stored`,
+  },
+  {
+    // The bank file is not processed yet; its rows are counted, not checked.
+    name: 'Every row of a processed file has an outcome',
+    sql: `
+      SELECT count(*) FILTER (WHERE r.outcome IS NULL AND f.kind <> 'bank_transactions')::int AS violations,
+             count(*) FILTER (WHERE r.outcome = 'loaded') || ' loaded, '
+             || count(*) FILTER (WHERE r.outcome = 'duplicate') || ' duplicates, '
+             || count(*) FILTER (WHERE r.outcome = 'rejected') || ' rejected, '
+             || count(*) FILTER (WHERE r.outcome IS NULL AND f.kind = 'bank_transactions')
+             || ' bank rows not yet processed' AS detail
+      FROM raw_record r JOIN source_file f ON f.id = r.source_file_id`,
+  },
+  {
+    name: 'Every journal entry balances',
+    sql: `
+      SELECT ((SELECT count(*) FROM (
+                 SELECT entry_id FROM journal_line GROUP BY entry_id
+                 HAVING sum(debit_cents) <> sum(credit_cents)) unbalanced)
+              + CASE WHEN coalesce(sum(debit_cents), 0) <> coalesce(sum(credit_cents), 0)
+                     THEN 1 ELSE 0 END)::int AS violations,
+             (SELECT count(*) FROM journal_entry) || ' entries; debits '
+             || to_char(coalesce(sum(debit_cents), 0) / 100.0, ${AMOUNT})
+             || ', credits '
+             || to_char(coalesce(sum(credit_cents), 0) / 100.0, ${AMOUNT}) AS detail
+      FROM journal_line`,
+  },
+  {
+    name: 'Every journal entry has at least two lines',
+    sql: `
+      SELECT count(*) FILTER (WHERE lines.n < 2)::int AS violations,
+             coalesce(sum(lines.n), 0) || ' lines' AS detail
+      FROM journal_entry e
+      CROSS JOIN LATERAL (SELECT count(*) AS n FROM journal_line l
+                          WHERE l.entry_id = e.id) lines`,
+  },
+  {
+    name: 'Every valid invoice version is booked once, or held, or zero',
+    sql: `
+      WITH state AS (
+        SELECT c.gross_cents, ${LIVE_ENTRIES} AS live,
+               EXISTS (SELECT 1 FROM posting_hold h
+                       WHERE h.invoice_version_id = c.id
+                         AND h.released_at IS NULL) AS held
+        FROM invoice_current c)
+      SELECT count(*) FILTER (WHERE NOT (
+               (live = 1 AND NOT held)
+               OR (live = 0 AND held)
+               OR (live = 0 AND NOT held AND gross_cents = 0)))::int AS violations,
+             count(*) || ' invoices: '
+             || count(*) FILTER (WHERE live = 1) || ' booked, '
+             || count(*) FILTER (WHERE held) || ' held, '
+             || count(*) FILTER (WHERE live = 0 AND NOT held) || ' zero' AS detail
+      FROM state`,
+  },
+  {
+    name: 'Every replaced version has had its booking reversed',
+    sql: `
+      SELECT count(*) FILTER (WHERE NOT EXISTS (
+               SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id))::int AS violations,
+             count(*) || ' replaced bookings' AS detail
+      FROM journal_entry e
+      WHERE e.reverses_id IS NULL
+        AND EXISTS (SELECT 1 FROM invoice_version newer
+                    WHERE newer.supersedes_id = e.invoice_version_id)`,
+  },
+  {
+    name: 'Every reversal is the mirror image of its entry',
+    sql: `
+      SELECT count(*) FILTER (WHERE mirror.account_id IS NULL
+                                 OR mirror.debit_cents <> l.credit_cents
+                                 OR mirror.credit_cents <> l.debit_cents)::int AS violations,
+             count(DISTINCT r.id) || ' reversals' AS detail
+      FROM journal_entry r
+      JOIN journal_line l ON l.entry_id = r.reverses_id
+      LEFT JOIN journal_line mirror
+        ON mirror.entry_id = r.id AND mirror.line_no = l.line_no
+       AND mirror.account_id = l.account_id
+      WHERE r.reverses_id IS NOT NULL`,
+  },
+  {
+    name: 'Every line on receivables or payables names its partner',
+    sql: `
+      SELECT count(*) FILTER (WHERE l.partner_id IS NULL)::int AS violations,
+             count(*) || ' open-item lines' AS detail
+      FROM journal_line l JOIN account a ON a.id = l.account_id
+      WHERE a.number IN ('1200', '3300')`,
+  },
+];
+
+// Runs every check against the database as it stands. Run with the owner's
+// connection: the checks look at the whole database, not at one tenant.
+export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
+  const results: CheckResult[] = [];
+  for (const check of CHECKS) {
+    const [row] = await sequelize.query<{ violations: number; detail: string }>(
+      check.sql,
+      { type: QueryTypes.SELECT },
+    );
+    results.push({
+      name: check.name,
+      ok: row.violations === 0,
+      detail:
+        row.violations === 0
+          ? row.detail
+          : `${row.violations} violations (${row.detail})`,
+    });
+  }
+  return results;
+}
+
+// The number of rows in every table, and the journal's totals: what must
+// be identical before and after a second run.
+export async function snapshot(sequelize: Sequelize): Promise<string> {
+  const tables = await sequelize.query<{ tablename: string }>(
+    `SELECT tablename FROM pg_tables
+     WHERE schemaname = 'public' AND tablename <> 'SequelizeMeta'
+     ORDER BY tablename`,
+    { type: QueryTypes.SELECT },
+  );
+  const parts: string[] = [];
+  for (const { tablename } of tables) {
+    const [row] = await sequelize.query<{ n: string }>(
+      `SELECT count(*) AS n FROM ${tablename}`,
+      { type: QueryTypes.SELECT },
+    );
+    parts.push(`${tablename}=${row.n}`);
+  }
+  const [totals] = await sequelize.query<{ t: string }>(
+    `SELECT coalesce(sum(debit_cents), 0) || '/' || coalesce(sum(credit_cents), 0)
+            || '/' || (SELECT count(*) FROM posting_hold WHERE released_at IS NULL) AS t
+     FROM journal_line`,
+    { type: QueryTypes.SELECT },
+  );
+  parts.push(`totals=${totals.t}`);
+  return parts.join(' ');
+}
+
+export function compareSnapshots(before: string, after: string): CheckResult {
+  const same = before === after;
+  return {
+    name: 'Loading everything a second time changes nothing',
+    ok: same,
+    detail: same
+      ? 'every table has the same number of rows, and the journal the same totals'
+      : `before: ${before}; after: ${after}`,
+  };
+}
