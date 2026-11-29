@@ -12,6 +12,7 @@ describe('jobsConfig', () => {
       lockDurationMs: 30000,
       busyDelayMs: 5000,
       concurrency: 2,
+      autoLoad: false,
     });
   });
 
@@ -26,6 +27,7 @@ describe('jobsConfig', () => {
         LOAD_LOCK_MS: '1000',
         LOAD_BUSY_DELAY_MS: '200',
         LOAD_CONCURRENCY: '1',
+        AUTO_LOAD: 'true',
       }),
     ).toEqual({
       connection: {
@@ -41,6 +43,7 @@ describe('jobsConfig', () => {
       lockDurationMs: 1000,
       busyDelayMs: 200,
       concurrency: 1,
+      autoLoad: true,
     });
   });
 
@@ -73,6 +76,13 @@ describe('jobsConfig', () => {
     'keeps the default when a number is given as %j',
     (value) => {
       expect(jobsConfig({ LOAD_ATTEMPTS: value }).attempts).toBe(3);
+    },
+  );
+
+  it.each([['yes'], ['1'], ['TRUE'], ['']])(
+    'loads by itself only for exactly "true", not for %j',
+    (value) => {
+      expect(jobsConfig({ AUTO_LOAD: value }).autoLoad).toBe(false);
     },
   );
 });

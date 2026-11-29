@@ -350,7 +350,7 @@ What the finance lead sees:
 
 Finish:
 
-- [ ] O1 One command: Compose builds, migrates, loads `export/`, serves the
+- [x] O1 One command: Compose builds, migrates, loads `export/`, serves the
       UI; README with that command and the test commands; refuses to start
       with a clear message when `export/` is missing.
 - [ ] Q1 Stryker on `src/core/`; survivors killed or named; coverage

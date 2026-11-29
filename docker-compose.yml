@@ -63,6 +63,8 @@ services:
       LOAD_BUSY_DELAY_MS: ${LOAD_BUSY_DELAY_MS:-5000}
       LOAD_CONCURRENCY: ${LOAD_CONCURRENCY:-2}
       JOBS_PREFIX: ${JOBS_PREFIX:-ingestion}
+      # The first export is loaded when the application starts.
+      AUTO_LOAD: ${AUTO_LOAD:-true}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
@@ -70,12 +72,33 @@ services:
       # The customer's export, read-only. It is not part of the image and
       # not part of the repository.
       - ./export:/app/export:ro
+    # Healthy once the database is migrated and the queue answers.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 60
 
   # The same image, running the loads the application queues.
   worker:
     <<: *app
     command: ['node', 'dist/src/main.js', 'worker']
     ports: []
+    # Starts once the application is ready: it is the application that
+    # migrates the database and refuses to start without the export.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
 
 volumes:
   db-data:

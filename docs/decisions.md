@@ -1431,3 +1431,48 @@ answer" in that dialog changes anything.
   answer. The dialog is Mantine's own `Modal`.
 - **The tax advisor's view of this screen makes no call** and says whose
   part it is.
+
+## D95 — The one command loads the first export; a later one is started by a person (2026-11-29)
+
+With `AUTO_LOAD=true`, which Compose sets, the application queues the load
+of the first export when it starts, if that load was never started and is
+not in the queue.
+
+- **Reason:** the reviewer and the customer run one command and find books,
+  not an empty screen with a button.
+- **Only the first export.** A later export is new data arriving at a
+  company that already has books. The finance lead starts it and watches
+  what it changes; that is also where the system shows that loading twice
+  changes nothing.
+- **A load that failed is not started again by a restart.** Its run exists,
+  so the rule "never started" does not hold; the overview shows the reason
+  and the button to try again. A restart that silently retried would hide
+  a failure.
+- **Off by default in the code.** Tests and development start the
+  application without loading anything; only Compose turns it on.
+- **Queued, not run in the application:** the same job, the same worker,
+  the same retries and lock as a load started by hand (D70).
+- **If the queue cannot be reached at that moment** the application logs
+  it and starts; the load can be started from the overview.
+
+## D96 — Without the export the application does not start (2026-11-29)
+
+When it is to load by itself, the application first looks at the export
+folder. If the folder is missing, holds none of the export's files or
+lacks some of them, it prints one sentence that names the folder, the
+missing files and what to do, and exits with code 1.
+
+- **Reason:** the alternative is a running system with empty books and a
+  failed load somewhere in a log. The person who forgot to put the folder
+  there should read that in the terminal, in words.
+- **Checked before anything is started or written,** so nothing is half
+  done.
+- **Compose stops with it:** the worker starts only once the application
+  is healthy (`/api/ready`: schema current, queue reachable), so a refusal
+  ends the whole `docker compose up` with a non-zero code instead of
+  leaving a worker waiting.
+- **Docker creates an empty `export/` when the folder is not there** (it
+  is mounted). That case reads "holds none of the export's files", which
+  is why it has its own sentence.
+- **Only names of files are checked here.** What is inside them is the
+  pipeline's business, row by row, with its own findings.

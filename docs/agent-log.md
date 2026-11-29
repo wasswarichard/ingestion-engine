@@ -788,3 +788,34 @@ will not be later.
 - **A change to the API's answer, made knowingly.** The list of questions
   became an object with a total instead of a bare list, so that it can be
   paged. The API tests were updated with it; nothing else read that list.
+
+### 31. One command (O1, 2026-11-29)
+
+- **The refusal was written as a function with tests, not into the start
+  script.** `main.ts` is the one file outside coverage, so the agent put
+  the check in `exportProblem` (six tests: complete, missing folder, empty
+  folder, some files missing, only a README, a later export without the
+  first) and left two lines in `main.ts` to call it.
+- **Tried on a second stack, not on mine.** My Compose database holds both
+  exports and an answer from the last increment. The agent started the
+  same Compose file under another project name and other ports, with its
+  own volumes, and removed it afterwards. It did not delete my data to
+  get a clean start, and said so.
+- **What it saw there:** with an empty folder, `docker compose up` ended
+  with code 1, the sentence in the application's log, and the worker never
+  started. With the export, ten seconds after `up` the first export was
+  loaded (1,690 invoices of the first export, 1,530 booked; 1,362 bank
+  transactions, 1,155 booked), the interface answered, and the later
+  export waited as "not started". After a restart of the application the
+  log said that nothing was queued.
+- **A branch that could not run was removed instead of covered.** The
+  first draft asked whether the folder's batches include the first export.
+  They always do when the folder can be read; the check became "can the
+  folder be read".
+- **The worker's start order changed with it.** It now waits for the
+  application to be healthy. The gate inside the worker that waits for
+  the schema stays: Compose's order is a convenience, the gate is the
+  guarantee.
+- **The README's status line was stale** (it still said the pipeline was
+  not built). The agent found it while rewriting "Run it" and corrected
+  it.
