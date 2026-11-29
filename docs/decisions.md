@@ -1356,3 +1356,48 @@ At the owner's request. Three conventions:
 - **Pagination, routing, notifications and modals** are taken up with the
   first screen that needs each (U2, U3), not before: none of U1's lists
   can grow.
+
+## D91 — The interface has addresses, and the server answers them (2026-11-29)
+
+`react-router-dom` now that there are views: `/` (overview), `/books`,
+`/books/accounts/:number`, `/open-items`, `/invoices/:invoiceNo`. The
+server answers any GET that is not the API and not a file with the
+interface's own page.
+
+- **Reason:** a tax advisor is sent a link to an account or an invoice;
+  a reload must show the same thing. Without the fallback a reload of
+  `/books` was a 404.
+- **What the fallback never does:** answer `/api/…` (an unknown API
+  address stays a JSON 404), answer anything but GET, or hide a missing
+  script (a path with an extension still gets its 404).
+- **The role travels with every link** inside the interface, so following
+  a number never changes who is looking. It replaces D88's "no router".
+
+## D92 — One pager for every list that can grow, with its state in the address (2026-11-29)
+
+`TablePagination` and the `usePaging` hook: the page and its length are
+the search parameters `page` and `size`; the lengths offered are 10, 25,
+50 and 100, and anything else falls back to 25; the pager says "x to y of
+N"; every control has a label; a phone shows fewer page numbers.
+
+- **Reason:** account 1200 has 2,217 lines on the real export. A link to
+  "page 3 of account 1200" must mean the same rows tomorrow.
+- **The ceiling is enforced twice:** the interface offers at most 100 and
+  the API refuses more.
+- **While another page is on its way the present one stays on screen**,
+  so the table does not jump.
+- **Used by** an account's lines and the open items; nothing else in the
+  interface can grow.
+
+## D93 — Open items are paged by the server, with the totals of everything (2026-11-29)
+
+`GET /api/books/open-items` takes `side`, `limit` and `offset`. With
+`side`, `items` is one page of that side and empty for the other; totals,
+ages and the new `count` per side are always those of everything. Without
+`side` the answer is as before.
+
+- **Reason:** the screen shows one side at a time (489 items on one, 49 on
+  the other) and needs the totals of both for the table by age. One call
+  gives both.
+- **Cost, accepted:** the server still reads all open items to cut a page,
+  because the totals need them anyway. At this size that is 15 ms (D83).

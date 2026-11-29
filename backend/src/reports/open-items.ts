@@ -44,6 +44,8 @@ export interface OpenSide {
   byBucket: Record<AgeingBucket, number>;
   /** How many partners have something open. */
   partners: number;
+  /** How many open items the side has, whatever `items` holds of them. */
+  count: number;
   items: OpenItem[];
 }
 
@@ -66,6 +68,7 @@ function sideOf(items: OpenItem[]): OpenSide {
     totalCents: items.reduce((sum, item) => sum + item.openCents, 0),
     byBucket,
     partners: new Set(items.map((item) => item.partnerNo)).size,
+    count: items.length,
     items,
   };
 }
@@ -134,4 +137,30 @@ export function openItems(
       payables: sideOf(items.filter((item) => item.side === 'payable')),
     };
   });
+}
+
+/** Which part of the open items a caller wants to read. */
+export interface OpenItemsPage {
+  side: OpenItem['side'];
+  limit: number;
+  offset: number;
+}
+
+/**
+ * Cuts one page out of the open items of one side. The totals, the ages
+ * and the counts stay those of everything; only `items` is cut, and the
+ * other side's `items` are left out.
+ */
+export function pageOf(report: OpenItems, page: OpenItemsPage): OpenItems {
+  const cut = (side: OpenSide, wanted: boolean): OpenSide => ({
+    ...side,
+    items: wanted
+      ? side.items.slice(page.offset, page.offset + page.limit)
+      : [],
+  });
+  return {
+    asOf: report.asOf,
+    receivables: cut(report.receivables, page.side === 'receivable'),
+    payables: cut(report.payables, page.side === 'payable'),
+  };
 }

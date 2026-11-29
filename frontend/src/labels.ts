@@ -146,3 +146,31 @@ export function batchLabel(batch: string): string {
 export function count(value: number): string {
   return value.toLocaleString('en-US')
 }
+
+/**
+ * Cents as an amount with two decimals and grouped thousands.
+ *
+ * @example
+ * amount(-123456) // '-1,234.56'
+ */
+export function amount(cents: number): string {
+  return (cents / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+const BUCKETS: Record<string, string> = {
+  not_due: 'Not due',
+  '1_30': '1 to 30 days',
+  '31_60': '31 to 60 days',
+  '61_90': '61 to 90 days',
+  over_90: 'Over 90 days',
+}
+
+/** The age groups of an open item, from not due to latest. */
+export const BUCKET_ORDER = Object.keys(BUCKETS)
+
+/** How long an open item is overdue, in words. */
+export const bucketLabel = label(BUCKETS)
+

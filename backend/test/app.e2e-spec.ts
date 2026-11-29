@@ -174,6 +174,63 @@ describe('the application over HTTP', () => {
     expect(response.text).toContain('<title>ui</title>');
   });
 
+  describe('the addresses of the interface', () => {
+    const page = '<!doctype html><title>ui</title>';
+
+    beforeEach(() => {
+      writeFileSync(join(dir, 'index.html'), page);
+      writeFileSync(join(dir, 'app.js'), 'console.log(1)');
+    });
+
+    it.each([
+      ['/books'],
+      ['/books/accounts/1200'],
+      ['/open-items?role=tax_advisor'],
+    ])(
+      'answers %s with the interface, so a reload or a link works',
+      async (path) => {
+        await startApp(dir);
+
+        const response = await request(app.getHttpServer()).get(path);
+
+        expect(response.status).toBe(200);
+        expect(response.text).toBe(page);
+      },
+    );
+
+    it('still serves a file that exists, and 404 for one that does not', async () => {
+      await startApp(dir);
+
+      const script = await request(app.getHttpServer()).get('/app.js');
+      const missing = await request(app.getHttpServer()).get('/assets/gone.js');
+
+      expect(script.text).toBe('console.log(1)');
+      expect(missing.status).toBe(404);
+    });
+
+    it('never answers the API with the interface', async () => {
+      await startApp(dir);
+
+      for (const path of ['/api', '/api/nothing-here', '/api/books/nothing']) {
+        const response = await request(app.getHttpServer()).get(path);
+
+        expect(response.status).toBe(404);
+        expect(response.text).not.toContain('<title>ui</title>');
+      }
+      expect(
+        (await request(app.getHttpServer()).get('/api/health')).status,
+      ).toBe(200);
+    });
+
+    it('answers only a GET with the interface', async () => {
+      await startApp(dir);
+
+      const response = await request(app.getHttpServer()).post('/books');
+
+      expect(response.status).toBe(404);
+    });
+  });
+
   it('serves no UI when none has been built', async () => {
     await startApp(join(dir, 'missing'));
 

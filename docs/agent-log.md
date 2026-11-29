@@ -736,3 +736,28 @@ will not be later.
   command. Nothing had been written anywhere; the agent confirmed both
   repositories were clean, went back, and did the step again in smaller
   pieces.
+
+### 29. Books, open items and the path of a number (U2, 2026-11-29)
+
+- **Server first, because the screens needed two things from it.** A
+  reload of `/books` would have been a 404, and the open items came as
+  one list of several hundred. Both were changed and tested on the server
+  before a screen was written.
+- **Looked at with the real data before any screen test was written.**
+  Account 1200 showed "11 to 20 of 2,217" on its second page; the open
+  items showed the same totals as the results file (5,237,740.67 and
+  682,464.57); an invoice was followed to `invoices.csv` and its line.
+  The agent printed counts and shapes from the page, not rows.
+- **The tests then pinned what was seen**, 45 of them, against a fake API
+  with hand-calculated amounts: the trial balance, the path from an
+  account to its lines to an invoice, both sides of the open items, the
+  day ages are counted to, a replaced version with its reversed booking,
+  and paging in the address.
+- **Two branches nobody had exercised**, shown by coverage: the pager's
+  layout on a phone, and an age group missing from an answer. Both got a
+  test, not an exclusion.
+- **One phone fault seen in a screenshot:** the table by age was wider
+  than the screen and hid its last column. It scrolls inside its panel
+  now at a narrower minimum; the page itself never scrolls sideways.
+- **Not built:** a search for an invoice by partner or amount. The box on
+  the books page takes an exact invoice number only.

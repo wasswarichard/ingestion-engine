@@ -250,11 +250,7 @@ export function renderResults(report: VerifyReport<Results>): string {
     ...table(
       ['', 'They owe us', 'We owe them'],
       [
-        [
-          'Open items',
-          openItems.receivables.items.length,
-          openItems.payables.items.length,
-        ],
+        ['Open items', openItems.receivables.count, openItems.payables.count],
         [
           'Partners',
           openItems.receivables.partners,

@@ -17,7 +17,7 @@ import { ApiErrors, ForRoles } from '../http/api-docs.js';
 import { READERS } from '../http/roles.js';
 import { TenantContext } from '../http/tenant.js';
 import { parse } from '../http/validate.js';
-import { openItems } from '../reports/open-items.js';
+import { openItems, pageOf } from '../reports/open-items.js';
 import { trialBalance } from '../reports/trial-balance.js';
 import { OpenItemsDto, TrialBalanceDto } from './books.dto.js';
 
@@ -36,7 +36,27 @@ export const isoDay = z
     'There is no such day.',
   );
 
-const openItemsQuery = z.object({ asOf: isoDay.optional() });
+/** The most open items one page can hold. */
+export const MAX_OPEN_ITEMS_PAGE = 100;
+const DEFAULT_OPEN_ITEMS_PAGE = 25;
+
+const openItemsQuery = z.object({
+  asOf: isoDay.optional(),
+  side: z
+    .enum(['receivable', 'payable'], 'Expected receivable or payable.')
+    .optional(),
+  limit: z.coerce
+    .number('Expected a whole number.')
+    .int('Expected a whole number.')
+    .min(1, 'At least 1.')
+    .max(MAX_OPEN_ITEMS_PAGE, `At most ${MAX_OPEN_ITEMS_PAGE}.`)
+    .optional(),
+  offset: z.coerce
+    .number('Expected a whole number.')
+    .int('Expected a whole number.')
+    .min(0, 'Not below 0.')
+    .optional(),
+});
 
 /** What stands in the books, for both roles. */
 @ApiTags('books')
@@ -66,8 +86,21 @@ export class BooksController {
   @ApiOperation({
     summary: 'Who owes us, and whom we owe',
     description:
-      'Every open amount per partner and invoice, with its age. The totals are the balances of accounts 1200 and 3300.',
+      'Every open amount per partner and invoice, with its age. The totals are the balances of accounts 1200 and 3300. With `side`, the items are one page of that side; totals, ages and counts stay those of everything.',
   })
+  @ApiQuery({
+    name: 'side',
+    required: false,
+    enum: ['receivable', 'payable'],
+    description: 'Ask for one page of the items of this side.',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    example: 25,
+    description: 'Items per page, with `side`. At most 100.',
+  })
+  @ApiQuery({ name: 'offset', required: false, example: 0 })
   @ApiQuery({
     name: 'asOf',
     required: false,
@@ -78,11 +111,18 @@ export class BooksController {
   @ApiOkResponse({ type: OpenItemsDto })
   @ApiErrors('validation_error')
   async openItems(@Query() query: unknown): Promise<OpenItemsDto> {
-    const { asOf } = parse(openItemsQuery, query);
-    return openItems(
+    const { asOf, side, limit, offset } = parse(openItemsQuery, query);
+    const report = await openItems(
       this.sequelize,
       await this.tenant.id(),
       asOf as IsoDate | undefined,
     );
+    return side === undefined
+      ? report
+      : pageOf(report, {
+          side,
+          limit: limit ?? DEFAULT_OPEN_ITEMS_PAGE,
+          offset: offset ?? 0,
+        });
   }
 }

@@ -4,8 +4,10 @@
  * interface. Shared by `main.ts` and the tests, so both run the same thing.
  */
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { RequestHandler } from 'express';
 import {
   DocumentBuilder,
   SwaggerModule,
@@ -58,5 +60,30 @@ export function configureApp(
   });
   if (existsSync(frontendDistDir)) {
     app.useStaticAssets(frontendDistDir);
+    app.use(interfaceFallback(join(frontendDistDir, 'index.html')));
   }
+}
+
+/**
+ * Answers an address of the interface with the interface itself. The
+ * interface has addresses of its own (`/books`, `/open-items`) that are no
+ * files; a reload or a pasted link must show the page, not a 404.
+ *
+ * Only a GET for a page: not the API, and not a file that is missing (a
+ * script or an image with an extension still gets its 404).
+ */
+export function interfaceFallback(indexHtml: string): RequestHandler {
+  return (request, response, next) => {
+    const path = request.path;
+    const isPage =
+      request.method === 'GET' &&
+      path !== `/${API_PREFIX}` &&
+      !path.startsWith(`/${API_PREFIX}/`) &&
+      !path.split('/').at(-1)?.includes('.');
+    if (isPage) {
+      response.sendFile(indexHtml);
+    } else {
+      next();
+    }
+  };
 }

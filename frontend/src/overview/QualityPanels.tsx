@@ -3,10 +3,10 @@
  * found, what is booked and what waits. One call to the API feeds all of
  * it; it is asked again whenever a load moves on.
  */
-import { Paper, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import type { Role } from '../api/client.ts'
+import { DataTable } from '../components/ui/DataTable.tsx'
 import { NoDataFound } from '../components/ui/NoDataFound.tsx'
 import { QueryPanel } from '../components/ui/QueryPanel.tsx'
 import {
@@ -18,51 +18,6 @@ import {
 } from '../labels.ts'
 import { qualityOptions } from '../queries/quality.options.ts'
 import type { Quality, Tally } from '../schemas/quality.ts'
-
-interface DataTableProps {
-  caption: string
-  /** The column titles; every column after the first holds numbers. */
-  columns: string[]
-  /** How many leading columns hold text. */
-  textColumns?: number
-  rows: { key: string; cells: ReactNode[] }[]
-}
-
-/** A captioned table that scrolls inside its panel on a narrow screen. */
-function DataTable({ caption, columns, textColumns = 1, rows }: DataTableProps) {
-  // The first column names the row and is kept on one line.
-  const look = (index: number) =>
-    index >= textColumns ? 'number' : index === 0 ? 'nowrap' : undefined
-  return (
-    <Table.ScrollContainer minWidth="24rem">
-      <Table>
-        <Table.Caption ta="left" fw={600} c="inherit">
-          {caption}
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            {columns.map((column, index) => (
-              <Table.Th key={column} scope="col" className={look(index)}>
-                {column}
-              </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((row) => (
-            <Table.Tr key={row.key}>
-              {row.cells.map((cell, index) => (
-                <Table.Td key={columns[index]} className={look(index)}>
-                  {cell}
-                </Table.Td>
-              ))}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
-  )
-}
 
 function Waiting({ caption, items }: { caption: string; items: Tally[] }) {
   if (items.length === 0) {
