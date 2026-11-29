@@ -34,7 +34,8 @@ merged; this section is updated with each one.
 | Background jobs: loads on a queue (BullMQ, Redis) with retries, takeover after a crash, one load per tenant at a time | done |
 | Reports (trial balance, open items by age, quality, lineage to file and line) and the generated [results](docs/results.md) | done |
 | API: loads, books, open items, quality, lineage, decisions; two roles, validated input, typed errors, readiness | done |
-| Screens for the finance lead | planned (U1 to U3) |
+| Interface, overview: loads with their stages, start and retry, what loaded, what waits (Mantine) | done |
+| Interface: books, open items, lineage, decisions | planned (U2, U3) |
 
 ## Who it is for
 

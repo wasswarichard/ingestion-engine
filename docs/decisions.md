@@ -1291,3 +1291,68 @@ one job, because the job's id is the tenant and the batch.
 - **Readiness** (`/api/ready`) asks the database and the queue, each with
   two seconds to answer, and names what is down. Liveness does not depend
   on either.
+
+## D88 — The interface keeps server state in the query cache and the rest in the address (2026-11-29)
+
+No store and no router. What the API said lives in TanStack Query only;
+who is looking (and, later, which view) lives in the search parameters,
+read with one small hook. The role is sent with every call in `x-role`.
+
+- **Reason:** a reload or a pasted link shows the same thing, and there is
+  no second copy of server data to go stale.
+- **A load in progress is watched by asking again** every second and a
+  half, and only while something is queued or running.
+- **Whenever the state of the loads changes, every other panel is asked
+  again.** Found in the browser, not by a test: after a load finished, the
+  figures below still showed the numbers of before. A test now holds it.
+- **The tax advisor's overview makes no call at all:** the server would
+  refuse the loads and the quality summary, so the screen says what that
+  role can read instead of showing an error.
+- **Rejected:** `react-router-dom` for one screen; it returns when there
+  are views to route between (U2).
+
+## D89 — The interface is built with Mantine (2026-11-29)
+
+At the owner's request, after a first version in plain HTML and CSS.
+Mantine 8 with its PostCSS preset; one theme in `theme.ts`; Tabler icons.
+
+- **Reason:** it is the component library the owner knows best, so the
+  walkthrough is in familiar code; and tables, badges, alerts and a
+  responsive grid come tested and accessible instead of hand-written.
+- **Conventions:** the theme is the one place for colours and sizes; an
+  `ErrorState` (a failure, with Retry) is a different component from
+  `NoDataFound` (a legitimately empty result), so the two can never be
+  mistaken for each other; every data panel goes through one wrapper that
+  renders loading, error and data.
+- **Behaviour was pinned first:** the 38 tests of the plain version passed
+  before the change and pass after it, with only the queries for the role
+  switch and the stage list adapted.
+- **Cost:** the stylesheet grows from 3 kB to 199 kB (29 kB compressed)
+  and the script from 266 kB to 361 kB (111 kB compressed). Served from
+  the application itself; nothing comes from another host.
+
+## D90 — React Query is organised by a key factory, options per resource and checked answers (2026-11-29)
+
+At the owner's request. Three conventions:
+
+- **One factory for query keys** (`queries/queryKeys.ts`). A key is never
+  an array written in a component, so an invalidation cannot miss a query
+  whose key was spelt differently. Keys are hierarchical and carry the
+  role: what one role may see is never served to the other from the cache.
+- **Query options per resource** (`queries/*.options.ts`): the key, the
+  fetch, and how often to ask again live together; a screen only says
+  `useQuery(loadsOptions(role))`.
+- **Every answer is checked with zod** (`schemas/`) before a screen sees
+  it, and the types are inferred from the schema. Before, an answer was
+  cast to its type, which was one of the findings of the documentation
+  pass: an API changed apart from the page would have shown wrong numbers
+  with confidence. Now it shows "the system answered in a way this page
+  does not understand".
+- **A malformed answer stops the panel; it is not dropped quietly.** Some
+  interfaces skip a bad record and carry on, so the screen never goes
+  blank. Here a wrong number in the books is worse than no number, so the
+  panel says so and offers Retry.
+- **Dependency:** `zod` in the frontend too; it is already the backend's.
+- **Pagination, routing, notifications and modals** are taken up with the
+  first screen that needs each (U2, U3), not before: none of U1's lists
+  can grow.

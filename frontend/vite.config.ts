@@ -12,12 +12,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      // main.tsx only mounts the app into the page.
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx'],
+      // main.tsx only mounts the app; src/test is the tests' own support.
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx', 'src/test/**'],
       thresholds: { lines: 90, branches: 90, functions: 90, statements: 90 },
     },
   },
