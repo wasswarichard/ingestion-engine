@@ -225,3 +225,35 @@ increment logs its own events, and added the rule about row content to
   detected, and the count of rows where net plus VAT differs from gross is
   28, the same number the Python profiling found. Two independent
   implementations agree on it.
+
+### 12. Landing: four corrections before review (2026-11-29)
+
+- **An ignore comment, written and removed.** The agent's first version of
+  the bank file walker ended with an unreachable line marked to be ignored
+  by coverage. That is the suppression the rules forbid. It restructured
+  the loop so that the line does not exist. A second unreachable-looking
+  branch (the walk and the parser disagreeing on the number of
+  transactions) was kept, because an input does reach it: a statement in
+  which the list appears twice. There is now a test for exactly that.
+- **An error message that would have leaked a row.** The message for a
+  missing column first listed the columns that were found. Reviewing its
+  own code against the privacy rule, the agent saw that for a file without
+  a header those "columns" are the first row of data. The message now
+  names only what is expected, and a test lands a headerless file and
+  checks that nothing of its row comes back.
+- **The database was right and the test was wrong.** Two tests started the
+  second export while the first run was still unfinished and failed on the
+  unique index from the first migration. The agent did not relax anything:
+  the tests now finish the first run, and a new test asserts that starting
+  the second one early is refused.
+- **A wrong expectation in a fixture.** One test expected two rows from a
+  delta file the agent had written with one. Found by the failing test and
+  fixed in the fixture, with a comment saying what the file contains.
+
+Checked on the real export, counts only: 3,514 rows land in about 0.2
+seconds, a second landing writes nothing, and the number of rows that share
+their text with another row is 72, which is the 24 identical pairs of the
+first export plus the 48 unchanged rows of the second, as the findings
+said. The bank lines in the findings were off by one against what the
+system stores (they pointed at the `id` line, not the opening brace) and
+are corrected.

@@ -435,3 +435,60 @@ text. The line a record starts on is counted from those original texts.
   wrong number after a value that spans two lines with Windows line
   endings. Traceability to `file:line` is a guarantee of this system, so it
   rests on code that is tested here.
+
+## D36 — A batch is checked completely before any of it is written (2026-11-29)
+
+Landing reads and splits every file of the batch first. A missing file, a
+missing column, an empty file or broken JSON fails the stage before a
+single row is stored. Then each file is written in one transaction: the
+file and all its rows, or nothing.
+
+- **Reason:** "at some point it will go wrong: decide what the customer
+  sees." They see one message naming the file and what is wrong, and a
+  database that holds nothing of the broken export. Half an export in the
+  database would need an explanation of which half.
+- **A bad row is different from a bad file.** A row with the wrong number
+  of fields is landed like any other and rejected by the next stage, so one
+  bad line does not block 1,700 good ones.
+- **Rejected:** writing file by file as they are read (a failure in the
+  fourth file would leave three landed); one transaction for the whole
+  batch (unnecessary, since nothing is written until everything is known
+  to be readable, and it would hold a long transaction for no gain).
+
+## D37 — A file is known by its content, and the database decides (2026-11-29)
+
+A file is identified by the SHA-256 of its bytes. Landing inserts it with
+`ON CONFLICT DO NOTHING` on the unique key and writes rows only if the
+insert happened.
+
+- **Reason:** the export will arrive again, perhaps renamed, perhaps
+  twice at once. Identity by content makes all of these the same no-op,
+  and letting the unique key decide means two simultaneous loads cannot
+  both land the file, which a lookup before the insert would allow.
+- **Measured on the real export:** 3,514 rows in about 0.2 seconds the
+  first time, nothing written the second time.
+
+## D38 — An error message never quotes the file (2026-11-29)
+
+A failure names the file, what was expected and what kind of thing was
+wrong. It does not repeat any text found in the file, not even the header
+line.
+
+- **Reason:** when a file arrives without its header, the "header" is a
+  row of customer data. A message that lists the columns found would print
+  that row to the interface and the log.
+- **For unexpected errors** (not written for the user) only the kind of
+  error is logged, because such a message may quote a statement or a value.
+
+## D39 — The bank statement is split by walking its text (2026-11-29)
+
+`JSON.parse` checks the file and gives the values; a walk over the text
+finds where each transaction starts and ends, so that each is stored with
+its line and its own original text. If the two disagree on the number of
+transactions, the file is refused.
+
+- **Reason:** traceability to `file:line` holds for the bank file as for
+  the others, and the stored text is the file's, not a re-serialisation.
+- **Not landed:** the statement's two header fields (the company's own
+  account number and currency). No row depends on them yet; they are read
+  when the bank stage needs them.

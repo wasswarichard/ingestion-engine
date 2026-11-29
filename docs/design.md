@@ -60,7 +60,7 @@ the tenant of the current transaction. Money is `BIGINT` cents.
 | `import_run` | one load of one batch of files: status, times | at most one unfinished run per tenant |
 | `run_stage` | each stage of a run: status, times, counts, error | unique (run, stage) |
 | `source_file` | name, kind, size, SHA-256, detected encoding, row count | unique (tenant, sha256) |
-| `raw_record` | one row as it arrived: file, line, raw text, hash; and its outcome, written once: `loaded`, `duplicate` (of which row) or `rejected` (why) | unique (file, line) |
+| `raw_record` | one row as it arrived: file, line, raw text, and the hash of that text; and its outcome, written once: `loaded`, `duplicate` (of which row) or `rejected` (why) | unique (file, line) |
 | `issue` | a typed finding on a row or record: code, severity, detail | unique (subject, code) |
 
 **Master data.**
@@ -128,7 +128,7 @@ repeated without effect.
 
 | Stage | Does | Idempotent because |
 | --- | --- | --- |
-| 1 Land | registers each file, stores every row raw | file hash is unique; (file, line) is unique |
+| 1 Land | reads and checks every file of the batch first, then registers each file and stores every row raw, one transaction per file | file hash is unique; (file, line) is unique |
 | 2 Parse and validate | typed values and issues; rejects what cannot be read | pure function of the raw row; issue (subject, code) is unique |
 | 3 Resolve | partners, accounts, rates; invoices and their versions; duplicates | natural keys and the version's content hash |
 | 4 Post | journal entries for valid versions that have a rule; reversal and new entry when a version is superseded | the entry's idempotency key |
@@ -136,7 +136,10 @@ repeated without effect.
 | 6 Decide | creates the open decisions the data calls for | one open decision per subject key |
 | 7 Report | checks the invariants, writes the summary | read-only, plus one overwritten file |
 
-A row's content hash is taken after normalisation (dates to ISO, numbers to
+Two hashes do different jobs. A raw row's hash is of its text exactly as
+it arrived, taken at landing, before anything is interpreted; equal hashes
+mean the same line was sent twice. An invoice version's content hash is
+taken after normalisation (dates to ISO, numbers to
 cents, surrounding spaces removed). Two rows that differ only in date
 format therefore have the same hash and are duplicates, and the second
 export's 60 unchanged rows are recognised without comparing fields.
