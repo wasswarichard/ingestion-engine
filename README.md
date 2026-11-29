@@ -38,6 +38,7 @@ with each one.
 | Interface, books: trial balance, an account's lines, open items by age, an invoice's path to file and line; paged lists | done |
 | Mutation testing of the pure rules (`backend/src/core/`): 97.73 percent, every survivor named in D97 | done |
 | Interface, questions: the queue, one question with its evidence and proposal, a preview of what an answer does, the answer, and changing it | done |
+| Smoke test: one walk through the built system in a headless browser, from the load to an answer that books (`npm run smoke`) | done |
 
 ## Who it is for
 
@@ -126,7 +127,14 @@ npm run build        # production builds
 npm run verify       # load export/ into a scratch database and check the books
 npm run results      # write docs/results.md from the same scratch load
 npm run mutation     # Stryker on the pure rules (backend/src/core), about a minute; fails under 90 percent
+npm run smoke        # build, then one walk through the whole system in a headless browser, about ten seconds
 ```
+
+`npm run smoke` starts the built application and worker on a database of
+its own with a small invented export, and removes both afterwards; it
+does not touch a running installation or `export/`. The first run
+downloads Playwright's headless Chromium (about 100 MB) into the user's
+cache.
 
 To work on both applications with reload:
 
@@ -340,13 +348,9 @@ was caught is written down as it happens in
 What the first version does not do, each with the reason. The same list,
 kept as the work went, is in [plan.md](plan.md).
 
-**Cut for time, in the order the plan named beforehand:**
-
-- **An end-to-end smoke test in a browser.** Every screen was tried by
-  hand in a real browser at phone, tablet and desktop width in the
-  increment that built it, and the API under it is tested through HTTP;
-  an automated browser test would repeat that. It was first on the cut
-  line and is the only item cut.
+**Cut for time:** nothing. The end-to-end smoke test in a browser was
+first on the cut line and was cut on 2026-11-29 (D98); it was built the
+same day after all (D101) and is `npm run smoke`.
 
 **Decided against for this version:**
 
