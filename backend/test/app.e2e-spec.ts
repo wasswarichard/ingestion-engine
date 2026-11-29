@@ -4,12 +4,18 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { QueryTypes } from 'sequelize';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
+import {
+  createScratchDatabase,
+  type ScratchDatabase,
+} from './support/scratch-database.js';
 
 describe('the application over HTTP', () => {
   let dir: string;
   let app: NestExpressApplication;
+  let db: ScratchDatabase;
 
   async function startApp(frontendDistDir: string): Promise<void> {
     const moduleRef = await Test.createTestingModule({
@@ -20,13 +26,29 @@ describe('the application over HTTP', () => {
     await app.init();
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'ingestion-engine-'));
+    // The application connects to this test's own, empty database.
+    db = await createScratchDatabase();
+    process.env.DATABASE_URL = db.url;
   });
 
   afterEach(async () => {
     await app.close();
+    delete process.env.DATABASE_URL;
+    await db.drop();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('brings an empty database to the current schema on start', async () => {
+    await startApp(join(dir, 'missing'));
+
+    const applied = await db.sequelize.query<{ name: string }>(
+      'SELECT name FROM "SequelizeMeta" ORDER BY name',
+      { type: QueryTypes.SELECT },
+    );
+
+    expect(applied.map((row) => row.name)).toEqual(['001-foundation']);
   });
 
   it('answers the health check under the /api prefix', async () => {

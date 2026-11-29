@@ -298,3 +298,61 @@ invoice. An invoice's open amount is the sum of its lines.
   invoice.
 - **Rejected:** an `open_amount` column updated on every payment: a second
   source of truth that can drift from the journal.
+
+## D27 — The application gives up the owner's rights for every unit of work (2026-11-29)
+
+The connection belongs to the owner of the schema, which is needed for
+migrations. Every read and write of customer data runs inside
+`withTenant`, which opens a transaction, switches to the role
+`ingestion_app` and sets the tenant, both for that transaction only.
+The role may read, insert and update. It may not delete, and it may not
+create a tenant.
+
+- **Reason:** PostgreSQL does not apply row-level security to the owner of
+  a table or to a superuser. A policy that the application's own
+  connection bypasses protects nothing. With `SET LOCAL` the settings end
+  with the transaction, so a pooled connection cannot carry one tenant into
+  the next request; a test on a pool of one connection proves it.
+- **No delete** is the append-only rule (D11) enforced by the database, not
+  by discipline.
+- **Rejected:** a second connection pool logged in as the application role
+  (two pools and a second password to manage; the right answer once
+  migrations are a separate deployment step); filtering by tenant in every
+  query (one forgotten filter is a data leak).
+
+## D28 — Migrations run when the application starts (2026-11-29)
+
+Pending migrations are applied before the first request is accepted.
+
+- **Reason:** one command on a clean machine has to end in a working
+  system, and there is one instance.
+- **What changes later:** with several instances starting at once,
+  migrations become their own step in the deployment, run once, before the
+  new version starts. The runner is already a separate function for that.
+- **Rejected:** a manual migration command in the README: a second step
+  the reviewer can forget.
+
+## D29 — The order of migrations is a list in code (2026-11-29)
+
+`backend/migrations/index.ts` names every migration in order. The runner
+does not scan the folder.
+
+- **Reason:** the order is reviewed like any other code, and the same list
+  works unchanged in the tests, in development and in the compiled image,
+  where file extensions and paths differ.
+- **Rejected:** a file pattern (`migrations/*.ts`): it needs different
+  patterns before and after compilation and sorts by file name silently.
+
+## D30 — Each test file gets its own database on the real server (2026-11-29)
+
+A test file that needs PostgreSQL creates an empty database, applies the
+real migrations, and drops the database at the end.
+
+- **Reason:** the guarantees under test are the database's own (unique
+  keys, checks, the write-once trigger, row-level security). Only the real
+  engine can show them. Separate databases let test files run in parallel
+  without seeing each other's rows, and cleaning up needs no delete, which
+  the application role does not have anyway.
+- **Rejected:** an in-memory substitute or mocks (they would test nothing
+  that matters here); one shared database cleaned between tests (order
+  dependent, and impossible without delete rights).

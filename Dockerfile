@@ -25,4 +25,4 @@ COPY --from=backend /app/backend/dist ./dist
 COPY --from=frontend /app/frontend/dist /app/frontend/dist
 USER node
 EXPOSE 3000
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/src/main.js"]

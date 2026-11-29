@@ -181,7 +181,11 @@ npm run build            # nest build, vite build
 npm run verify           # from B6: the invariants on the real export
 ```
 
-Run each gate bare and report its exit code. A change to `Dockerfile`,
+The backend tests need the Compose database (`docker compose up -d db`).
+Run each gate bare and report its exit code. Vitest reports "Unhandled
+Errors" separately from failed tests and exits 1 for them: create a promise
+that is expected to reject inside its own `await expect(...)`, never two
+side by side. A change to `Dockerfile`,
 `docker-compose.yml` or a `package.json` also needs
 `docker compose up --build` and a request to `/api/health` and `/`.
 
@@ -260,6 +264,12 @@ Do not ask; apply the rule.
   security policies, the constraint that a journal entry balances, partial
   and expression indexes. Propose a migration as its own reviewable step;
   the models follow the migration, not the other way round.
+- **A column's default lives in the database.** In a migration, a default
+  is `literal('gen_random_uuid()')` or `literal('now()')`; Sequelize's
+  `DataTypes.UUIDV4` and `DataTypes.NOW` create no default in PostgreSQL.
+  After writing a migration, read back the schema it creates
+  (`information_schema`, `pg_policies`, `pg_constraint`) instead of
+  trusting the call that was meant to create it.
 - **Sequelize is used plainly.** Models declare columns and associations
   and nothing else: no hooks, no scopes, no getters with logic, no
   paranoid deletes. Reports and lineage are written as SQL
@@ -315,6 +325,14 @@ Do not ask; apply the rule.
   explicitly.** A failed run is shown as failed, with the stage, the reason
   in the finance lead's language, what is safe (nothing half-posted) and
   what happens on retry.
+- **The application logs what it does (owner, 2026-11-29).** NestJS's own
+  `Logger`, one per class, JSON lines in the container. Every run and stage
+  logs its start, its finish with counts, and its failure with the reason;
+  every HTTP request logs method, path, status and duration. A log line
+  carries ids and counts and never the content of an export row: no name,
+  e-mail, IBAN, reference text or raw line. SQL logging is off by default.
+  An increment that adds behaviour adds its log lines and a test that the
+  line carries no row content.
 - **When the brief is silent, choose the simplest behaviour**, say in chat
   that it was silent, and log the decision.
 

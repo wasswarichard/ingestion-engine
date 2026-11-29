@@ -22,7 +22,8 @@ merged; this section is updated with each one.
 | Backend (NestJS) with a health endpoint, tests, lint, coverage gate | done |
 | Frontend (React) with a status screen in three states, tests, coverage gate | done |
 | One command: `docker compose up --build` | done |
-| Database schema and migrations | planned (B1) |
+| Database connection, migration runner, first migration, tenant isolation | done |
+| Logging | planned (L1) |
 | Landing, parsing, validation, invoice versions | planned (B2 to B5) |
 | Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
@@ -59,9 +60,11 @@ been loaded.
 ## Develop and test
 
 Requirements: Node 24 (`nvm use` reads `.nvmrc`) and Docker for the
-database.
+database. The backend tests run against real PostgreSQL: each test file
+creates its own database on the Compose server and drops it afterwards.
 
 ```bash
+docker compose up -d db   # PostgreSQL on 127.0.0.1:54329
 npm run setup        # install backend and frontend dependencies
 npm run typecheck    # TypeScript, both applications
 npm run lint         # oxlint, and prettier on the backend
@@ -85,7 +88,9 @@ that to the backend.
 ```text
 requirements/   the task as Agent F wrote it (never edited)
 export/         the customer's export; only its README is in Git
-backend/        NestJS API and, from increment B1, the import pipeline
+backend/        NestJS API, database access and migrations; the import
+                pipeline from increment B3
+backend/migrations/   one hand-written file per schema change, in order
 frontend/       React application for the finance lead
 docs/           customer document, data findings, design, decisions,
                 agent log; later: results
