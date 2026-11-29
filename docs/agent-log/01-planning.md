@@ -8,7 +8,6 @@
 - *tool: Read*
 - *tool: Bash — Extract readable text from the two HTML documents*
 - *tool: Bash — Show headers and samples of each data file*
-- *tool: Bash*
 - *tool: Bash — Profile partners and invoice exports for data problems*
 - *tool: Write*
 - *tool: Read*
@@ -69,8 +68,6 @@ The plan lists eight questions the data raises (Q1 to Q8), to be answered with e
 **Developer:**
 
 > please we have to use an ORM, please first share with the tech stack we have taken into consideration
-
-- *tool: Bash*
 
 **Agent:**
 
