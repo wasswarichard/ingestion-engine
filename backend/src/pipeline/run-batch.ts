@@ -31,6 +31,36 @@ export interface BatchResult {
 export const UNEXPECTED_FAILURE =
   'The load stopped because of an unexpected error. Nothing was half-booked; it can be started again.';
 
+/** The tables each stage writes many rows to. */
+const WRITTEN_BY = {
+  land: ['source_file', 'raw_record'],
+  parse: ['account', 'partner', 'fx_rate', 'issue', 'raw_record'],
+  resolve: ['invoice', 'invoice_version', 'issue', 'raw_record'],
+  post: ['journal_entry', 'journal_line', 'posting_hold'],
+  match: [
+    'bank_transaction',
+    'payment_match',
+    'journal_entry',
+    'journal_line',
+    'posting_hold',
+    'raw_record',
+  ],
+  decide: ['decision'],
+};
+
+/**
+ * Tells the database how many rows the tables now hold and what is in
+ * them. A stage fills tables that were empty a moment ago; without this
+ * the next stage's statements can be planned as if they still were, and
+ * the database only finds out by itself about a minute later (see D80).
+ */
+async function refreshStatistics(
+  sequelize: Sequelize,
+  tables: string[],
+): Promise<void> {
+  await sequelize.query(`ANALYZE ${tables.join(', ')}`);
+}
+
 /**
  * A later export corrects an earlier one, so it is refused until every earlier
  * one is loaded (see D72).
@@ -106,6 +136,9 @@ export async function runBatch(
     for (const [stage, work] of steps) {
       const counts = await runStage(sequelize, tenantId, run.id, stage, work);
       stages.push({ stage, counts });
+      if (!finished) {
+        await refreshStatistics(sequelize, WRITTEN_BY[stage]);
+      }
     }
   } catch (error) {
     const message =

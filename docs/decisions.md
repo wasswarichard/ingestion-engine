@@ -1118,3 +1118,63 @@ and its tests.
   no report yet (B10); the interface's fixed company name and unchecked
   response (U1); a path segment that could carry a customer's value in
   the request log (A1).
+
+## D79 — A stage decides row by row and writes in a few statements (2026-11-29)
+
+Measured first, on the real export in a database of its own: the first
+export took 19.0 seconds and 18,867 statements. No single statement was
+slow; the time was the round trips, about half a millisecond each, for one
+INSERT or UPDATE per row. The stages now collect what they decide and
+write it at the end of a file or a stage, a chunk of 500 rows per
+statement, inside the same transaction as before.
+
+| First export | Before | After |
+| --- | --- | --- |
+| Statements | 18,867 | 1,031 |
+| Whole load | 19.0 s | 2.7 s |
+| Invoices (`resolve`) | 5.4 s | 0.4 s |
+| Posting (`post`) | 4.7 s | 0.8 s |
+| Bank (`match`) | 7.5 s | 0.8 s |
+
+- **Nothing about the rules changed:** the 322 database tests passed
+  before the first measurement after the change, and `verify` gives the
+  same books.
+- **Ids are made by the application** for invoices, versions and journal
+  entries, so that a row can name another before either is written.
+- **Kept true by a test:** loading 60 invoices takes exactly as many
+  statements as loading 5.
+- **Not done:** holds and findings are still written one by one (a few
+  hundred statements on the real export); streaming the files and `COPY`
+  for landing, which only matter for files much larger than these.
+- **Rejected:** more connections or parallel stages. The time was not
+  spent waiting for the database to work, but talking to it.
+
+## D80 — After a stage, the database is told what the tables now hold (2026-11-29)
+
+Each stage ends with `ANALYZE` on the tables it filled.
+
+- **Evidence:** the statement that finds the invoices to post, run as the
+  application role right after the first load, took 754 ms with nested
+  loops and 1.6 million index probes, because the planner still took the
+  journal for empty. With statistics it took under 2 ms with hash joins.
+  Run as the owner it was fast either way: the difference only shows
+  under row-level security, where each table carries the tenant filter.
+- **Why it is not left to the database:** autovacuum analyses a table
+  about a minute after it changed. The next stage runs within a second.
+- **Measured effect after D79:** the first load 3.0 s to 2.7 s. Small
+  here; the point is that a plan no longer depends on timing.
+
+## D81 — Every setting is listed in `.env.example`, and a test keeps the list true (2026-11-29)
+
+At the owner's request. The file names every environment variable the
+code and Docker Compose read, with its default and a line on what it
+does. Nothing in it is needed to run the system. Compose now passes the
+worker's settings through, so a `.env` beside it takes effect.
+
+- **Kept true by a test:** a setting the code reads and the file does not
+  name fails `env-example.spec.ts`, and so does one the file names that
+  nobody reads, or a default that differs from Compose's.
+- **No secret is in it:** the only credentials are those of the local
+  database, which are in `docker-compose.yml` already.
+- **Not added:** a library that loads `.env` into the application.
+  Compose reads it by itself; on the host the shell does.

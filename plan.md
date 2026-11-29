@@ -316,7 +316,7 @@ The books:
       blames the export folder for an unexpected error; `docs/design.md`
       matches the code again. Left for B10: a merged partner is recorded
       but read by no report yet.
-- [ ] P1 Performance (added 2026-11-29, for the role's "diagnose expensive
+- [x] P1 Performance (added 2026-11-29, for the role's "diagnose expensive
       queries, processing bottlenecks"): the invoice and posting stages
       write row by row and take about 5 seconds each on the real export.
       Measure where the time goes, batch the writes, and record before and

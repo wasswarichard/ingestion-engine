@@ -4,6 +4,7 @@
  * payment on a partner's account. What cannot be matched without a guess is
  * held with the reason. Also run when the finance lead answers a decision.
  */
+import { randomUUID } from 'node:crypto';
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import {
   planPayment,
@@ -37,6 +38,7 @@ import { withTenant } from '../db/tenant.js';
 import { storeFindings } from './findings.js';
 import { contentOf, loadKind, type Loader } from './master-data.js';
 import type { StageCounts } from './stage.js';
+import { insertAll, releaseHoldsOf, type NewRow } from './writes.js';
 
 /**
  * How the rows of the bank statement are loaded; a transaction is known by its
@@ -67,9 +69,10 @@ const bankLoader: Loader<BankTransactionRecord> = {
       ]),
     );
   },
-  insert: (record, tenantId, rawRecordId, transaction) =>
-    BankTransaction.create(
-      {
+  insertAll: (rows, tenantId, transaction) =>
+    insertAll(
+      BankTransaction,
+      rows.map(({ record, rawRecordId }) => ({
         tenantId,
         rawRecordId,
         txId: record.txId,
@@ -80,8 +83,8 @@ const bankLoader: Loader<BankTransactionRecord> = {
         counterpartyName: record.counterpartyName,
         counterpartyIban: record.counterpartyIban,
         reference: record.reference,
-      },
-      { transaction },
+      })),
+      transaction,
     ),
 };
 
@@ -186,11 +189,19 @@ async function loadInvoices(
   );
 }
 
+/** What the stage books, collected to be written together. */
+interface Bookings {
+  entries: NewRow<JournalEntry>[];
+  lines: NewRow<JournalLine>[];
+  matches: NewRow<PaymentMatch>[];
+}
+
 /**
- * Writes the journal entry for one bank transaction from the lines its posting
- * rule planned.
+ * Adds the journal entry for one bank transaction, from the lines its
+ * posting rule planned, to what the stage will write.
  */
-async function bookTransaction(
+function bookTransaction(
+  bookings: Bookings,
   tenantId: string,
   row: TransactionRow,
   ruleId: string,
@@ -199,25 +210,24 @@ async function bookTransaction(
   partnerId: string | null,
   invoices: Map<string, KnownInvoice>,
   accountIdByNumber: Map<string, string>,
-  transaction: Transaction,
-): Promise<void> {
-  const entry = await JournalEntry.create(
-    {
+): void {
+  // Made here, so that the lines can name their entry before it is written.
+  const entryId = randomUUID();
+  bookings.entries.push({
+    id: entryId,
+    tenantId,
+    entryDate: row.booking_date,
+    ruleId,
+    invoiceVersionId: null,
+    bankTransactionId: row.id,
+    reversesId: null,
+    // Numbered: a transaction is booked again after a decision changed.
+    idempotencyKey: `bank-transaction:${row.id}#${row.bookings + 1}`,
+  });
+  bookings.lines.push(
+    ...lines.map((line, index) => ({
       tenantId,
-      entryDate: row.booking_date,
-      ruleId,
-      invoiceVersionId: null,
-      bankTransactionId: row.id,
-      reversesId: null,
-      // Numbered: a transaction is booked again after a decision changed.
-      idempotencyKey: `bank-transaction:${row.id}#${row.bookings + 1}`,
-    },
-    { transaction },
-  );
-  await JournalLine.bulkCreate(
-    lines.map((line, index) => ({
-      tenantId,
-      entryId: entry.id,
+      entryId,
       lineNo: index + 1,
       accountId: accountIdByNumber.get(line.account) as string,
       debitCents: line.side === 'debit' ? String(line.cents) : '0',
@@ -233,7 +243,6 @@ async function bookTransaction(
           ? null
           : (invoices.get(line.invoiceNo) as KnownInvoice).invoiceId,
     })),
-    { transaction },
   );
 }
 
@@ -357,6 +366,8 @@ export async function matchBankIn(
     { type: QueryTypes.SELECT, transaction },
   );
 
+  const bookings: Bookings = { entries: [], lines: [], matches: [] };
+  const booked: string[] = [];
   for (const row of pending) {
     const amount: Cents = cents(Number(row.amount_cents));
     let plan: PaymentPlan = planPayment(
@@ -396,7 +407,8 @@ export async function matchBankIn(
           plan.kind === 'match'
             ? (invoices.get(plan.allocations[0].invoiceNo) as KnownInvoice)
             : null;
-        await bookTransaction(
+        bookTransaction(
+          bookings,
           tenantId,
           row,
           posting.ruleId,
@@ -404,8 +416,8 @@ export async function matchBankIn(
           first?.partnerId ?? row.decided_partner_id,
           invoices,
           accountIdByNumber,
-          transaction,
         );
+        booked.push(row.id);
         if (plan.kind === 'fee') {
           counts.fees += 1;
         } else if (plan.kind === 'on_account') {
@@ -413,16 +425,13 @@ export async function matchBankIn(
         } else {
           for (const [index, allocation] of plan.allocations.entries()) {
             const invoice = invoices.get(allocation.invoiceNo) as KnownInvoice;
-            await PaymentMatch.create(
-              {
-                tenantId,
-                bankTransactionId: row.id,
-                invoiceId: invoice.invoiceId,
-                amountCents: String(allocation.cents),
-                ruleId: plan.ruleId,
-              },
-              { transaction },
-            );
+            bookings.matches.push({
+              tenantId,
+              bankTransactionId: row.id,
+              invoiceId: invoice.invoiceId,
+              amountCents: String(allocation.cents),
+              ruleId: plan.ruleId,
+            });
             // A later transaction in this run sees what is left.
             invoice.open = cents(invoice.open - allocation.cents);
             // Line 1 is the bank; the allocations follow in order.
@@ -444,11 +453,6 @@ export async function matchBankIn(
             );
           }
         }
-        await sequelize.query(
-          `UPDATE posting_hold SET released_at = now()
-             WHERE bank_transaction_id = $1 AND released_at IS NULL`,
-          { bind: [row.id], transaction },
-        );
         continue;
       }
     }
@@ -464,5 +468,10 @@ export async function matchBankIn(
     counts.held += 1;
     add(`held_${plan.reason}`);
   }
+  // Planned one by one above; written here with a few statements.
+  await insertAll(JournalEntry, bookings.entries, transaction);
+  await insertAll(JournalLine, bookings.lines, transaction);
+  await insertAll(PaymentMatch, bookings.matches, transaction);
+  await releaseHoldsOf(sequelize, 'bank_transaction_id', booked, transaction);
   return counts;
 }

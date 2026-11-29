@@ -4,6 +4,7 @@
  * the booking of a version that was replaced. Also run when the finance
  * lead answers a decision.
  */
+import { randomUUID } from 'node:crypto';
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import { cents, type RateE4 } from '../core/money.js';
 import type { IsoDate } from '../core/parse/date.js';
@@ -26,6 +27,7 @@ import {
 } from '../db/models/index.js';
 import { withTenant } from '../db/tenant.js';
 import type { StageCounts } from './stage.js';
+import { insertAll, releaseHoldsOf, type NewRow } from './writes.js';
 
 /**
  * A valid invoice version without a booking that stands, as the query returns
@@ -181,35 +183,41 @@ export async function reverseEntry(
   );
 }
 
+/** The journal entries and lines of a stage, collected to be written together. */
+interface Bookings {
+  entries: NewRow<JournalEntry>[];
+  lines: NewRow<JournalLine>[];
+}
+
 /**
- * Writes the journal entry for one invoice version from the lines its posting
- * rule planned.
+ * Adds the journal entry for one invoice version, from the lines its
+ * posting rule planned, to what the stage will write.
  */
-async function bookEntry(
+function bookEntry(
+  bookings: Bookings,
   tenantId: string,
   version: VersionToPost,
   ruleId: string,
   lines: PlannedLine[],
   accountIdByNumber: Map<string, string>,
-  transaction: Transaction,
-): Promise<void> {
-  const entry = await JournalEntry.create(
-    {
+): void {
+  // Made here, so that the lines can name their entry before it is written.
+  const entryId = randomUUID();
+  bookings.entries.push({
+    id: entryId,
+    tenantId,
+    entryDate: version.invoice_date,
+    ruleId,
+    invoiceVersionId: version.version_id,
+    bankTransactionId: null,
+    reversesId: null,
+    // Numbered: a version is booked again after a decision was changed.
+    idempotencyKey: `invoice-version:${version.version_id}#${version.bookings + 1}`,
+  });
+  bookings.lines.push(
+    ...lines.map((line, index) => ({
       tenantId,
-      entryDate: version.invoice_date,
-      ruleId,
-      invoiceVersionId: version.version_id,
-      bankTransactionId: null,
-      reversesId: null,
-      // Numbered: a version is booked again after a decision was changed.
-      idempotencyKey: `invoice-version:${version.version_id}#${version.bookings + 1}`,
-    },
-    { transaction },
-  );
-  await JournalLine.bulkCreate(
-    lines.map((line, index) => ({
-      tenantId,
-      entryId: entry.id,
+      entryId,
       lineNo: index + 1,
       accountId: accountIdByNumber.get(line.account) as string,
       debitCents: line.side === 'debit' ? String(line.cents) : '0',
@@ -222,7 +230,6 @@ async function bookEntry(
       partnerId: line.openItem ? version.partner_id : null,
       invoiceId: line.openItem ? version.invoice_id : null,
     })),
-    { transaction },
   );
 }
 
@@ -337,6 +344,8 @@ export async function postInvoicesIn(
        ORDER BY i.invoice_no`,
     { type: QueryTypes.SELECT, transaction },
   );
+  const bookings: Bookings = { entries: [], lines: [] };
+  const posted: string[] = [];
   for (const version of versions) {
     const plan = planInvoicePosting(
       {
@@ -387,16 +396,20 @@ export async function postInvoicesIn(
       counts[key] = (counts[key] ?? 0) + 1;
       continue;
     }
-    await bookEntry(
+    bookEntry(
+      bookings,
       tenantId,
       version,
       plan.ruleId,
       plan.lines,
       accountIdByNumber,
-      transaction,
     );
-    await releaseHolds(sequelize, version.version_id, null, transaction);
+    posted.push(version.version_id);
     counts.posted += 1;
   }
+  // Planned one by one above; written here with a few statements.
+  await insertAll(JournalEntry, bookings.entries, transaction);
+  await insertAll(JournalLine, bookings.lines, transaction);
+  await releaseHoldsOf(sequelize, 'invoice_version_id', posted, transaction);
   return counts;
 }
