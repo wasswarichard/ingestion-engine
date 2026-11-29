@@ -53,6 +53,17 @@ services:
       EXPORT_DIR: /app/export
       # Least severe level that is written: verbose, debug, log, warn, error.
       LOG_LEVEL: ${LOG_LEVEL:-log}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      # The settings below are described in .env.example.
+      TENANT_SLUG: ${TENANT_SLUG:-nordlicht}
+      TENANT_NAME: ${TENANT_NAME:-Nordlicht Werkzeuge GmbH}
+      LOAD_ATTEMPTS: ${LOAD_ATTEMPTS:-3}
+      LOAD_BACKOFF_MS: ${LOAD_BACKOFF_MS:-5000}
+      LOAD_LOCK_MS: ${LOAD_LOCK_MS:-30000}
+      LOAD_BUSY_DELAY_MS: ${LOAD_BUSY_DELAY_MS:-5000}
+      LOAD_CONCURRENCY: ${LOAD_CONCURRENCY:-2}
+      JOBS_PREFIX: ${JOBS_PREFIX:-ingestion}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
     volumes:
