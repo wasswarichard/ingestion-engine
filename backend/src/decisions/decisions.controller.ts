@@ -37,15 +37,26 @@ import {
 import {
   ChoiceDto,
   DecisionDetailDto,
-  DecisionDto,
   DecisionEffectDto,
+  DecisionListDto,
 } from './decisions.dto.js';
-import { getDecision, listDecisions } from './read.js';
+import { getDecision, listDecisions, MAX_DECISIONS_PAGE } from './read.js';
 
 const idParams = z.object({ id: z.uuid('Expected the id of a decision.') });
 
 const listQuery = z.object({
   status: z.enum(['open', 'decided'], 'Expected open or decided.').optional(),
+  limit: z.coerce
+    .number('Expected a whole number.')
+    .int('Expected a whole number.')
+    .min(1, 'At least 1.')
+    .max(MAX_DECISIONS_PAGE, `At most ${MAX_DECISIONS_PAGE}.`)
+    .optional(),
+  offset: z.coerce
+    .number('Expected a whole number.')
+    .int('Expected a whole number.')
+    .min(0, 'Not below 0.')
+    .optional(),
 });
 
 const choiceBody = z.object({
@@ -94,14 +105,24 @@ export class DecisionsController {
   @ApiOperation({
     summary: 'The questions only the finance lead can answer',
     description:
-      'Open ones first. Each carries its evidence and, where there is a basis, a proposal.',
+      'A page of them, open ones first. Each carries its evidence and, where there is a basis, a proposal.',
   })
   @ApiQuery({ name: 'status', required: false, enum: ['open', 'decided'] })
-  @ApiOkResponse({ type: [DecisionDto] })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    example: 25,
+    description: 'Questions per page. At most 100.',
+  })
+  @ApiQuery({ name: 'offset', required: false, example: 0 })
+  @ApiOkResponse({ type: DecisionListDto })
   @ApiErrors('validation_error')
-  async list(@Query() query: unknown): Promise<DecisionDto[]> {
-    const { status } = parse(listQuery, query);
-    return listDecisions(this.sequelize, await this.tenant.id(), status);
+  async list(@Query() query: unknown): Promise<DecisionListDto> {
+    return listDecisions(
+      this.sequelize,
+      await this.tenant.id(),
+      parse(listQuery, query),
+    );
   }
 
   /** One question with its history and what can be answered. */

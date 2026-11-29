@@ -19,6 +19,8 @@ import type { Role } from './api/client.ts'
 import { AccountPage } from './books/AccountPage.tsx'
 import { BooksPage } from './books/BooksPage.tsx'
 import { NoDataFound } from './components/ui/NoDataFound.tsx'
+import { DecisionPage } from './decisions/DecisionPage.tsx'
+import { DecisionsPage } from './decisions/DecisionsPage.tsx'
 import { InvoicePage } from './invoices/InvoicePage.tsx'
 import { OpenItemsPage } from './openitems/OpenItemsPage.tsx'
 import { Overview } from './overview/Overview.tsx'
@@ -34,6 +36,7 @@ const VIEWS = [
   { path: '/', label: 'Overview', under: [] as string[] },
   { path: '/books', label: 'Books', under: ['/books', '/invoices'] },
   { path: '/open-items', label: 'Open items', under: ['/open-items'] },
+  { path: '/decisions', label: 'Questions', under: ['/decisions'] },
 ]
 
 function Views() {
@@ -97,6 +100,11 @@ function App() {
           <Route
             path="/invoices/:invoiceNo"
             element={<InvoicePage role={role} />}
+          />
+          <Route path="/decisions" element={<DecisionsPage role={role} />} />
+          <Route
+            path="/decisions/:id"
+            element={<DecisionPage role={role} />}
           />
           <Route
             path="*"

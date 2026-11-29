@@ -50,6 +50,11 @@ export function failureMessage(error: unknown): string {
     : 'Something went wrong. Nothing was changed; please try again.'
 }
 
+/** The fields the API found wrong; none for any other failure. */
+export function failureDetails(error: unknown): FailureDetail[] {
+  return error instanceof ApiFailure ? error.details : []
+}
+
 const UNREACHABLE =
   'The system cannot be reached. Nothing was changed; please try again.'
 

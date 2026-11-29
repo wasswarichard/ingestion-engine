@@ -60,24 +60,50 @@ function view(decision: Decision): DecisionView {
   };
 }
 
+/** One page of the queue, with how long the queue is. */
+export interface DecisionList {
+  /** All questions that fit the filter, on every page. */
+  total: number;
+  /** How many of all questions, whatever the filter, are still open. */
+  open: number;
+  items: DecisionView[];
+}
+
+/** The most questions one page can hold. */
+export const MAX_DECISIONS_PAGE = 100;
+/** Questions per page when the caller names no number. */
+export const DEFAULT_DECISIONS_PAGE = 25;
+
 /**
- * Lists the questions, open ones first, then by kind and subject.
+ * Lists the questions a page at a time, open ones first, then by kind and
+ * subject.
  *
- * @param status Only the open or only the answered ones; all without it.
+ * @param filter `status`: only the open or only the answered ones, all
+ *   without it. `limit` and `offset`: which page.
  */
 export function listDecisions(
   sequelize: Sequelize,
   tenantId: string,
-  status?: 'open' | 'decided',
-): Promise<DecisionView[]> {
+  filter: { status?: 'open' | 'decided'; limit?: number; offset?: number } = {},
+): Promise<DecisionList> {
   return withTenant(sequelize, tenantId, async (transaction) => {
-    const decisions = await Decision.findAll({
-      where: status === undefined ? {} : { status },
-      transaction,
-    });
+    const all = await Decision.findAll({ transaction });
     const key = (decision: Decision) =>
       `${decision.status === 'open' ? 0 : 1} ${decision.kind} ${decision.subjectKey}`;
-    return decisions.sort((a, b) => (key(a) < key(b) ? -1 : 1)).map(view);
+    const fitting = all
+      .filter(
+        (decision) =>
+          filter.status === undefined || decision.status === filter.status,
+      )
+      .sort((a, b) => (key(a) < key(b) ? -1 : 1));
+    const offset = filter.offset ?? 0;
+    return {
+      total: fitting.length,
+      open: all.filter((decision) => decision.status === 'open').length,
+      items: fitting
+        .slice(offset, offset + (filter.limit ?? DEFAULT_DECISIONS_PAGE))
+        .map(view),
+    };
   });
 }
 

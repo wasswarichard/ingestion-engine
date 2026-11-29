@@ -13,6 +13,7 @@ const LOADS = ['loads'] as const
 const QUALITY = ['quality'] as const
 const BOOKS = ['books'] as const
 const LINEAGE = ['lineage'] as const
+const DECISIONS = ['decisions'] as const
 
 export const queryKeys = {
   loads: {
@@ -34,6 +35,16 @@ export const queryKeys = {
     /** One page of the open items of one side, as of one day. */
     openItems: <T extends object>(role: Role, page: T) =>
       [...BOOKS, 'open-items', role, page] as const,
+  },
+  decisions: {
+    /** Every query about the finance lead's questions. */
+    all: DECISIONS,
+    /** One page of the queue. */
+    list: <T extends object>(role: Role, request: T) =>
+      [...DECISIONS, 'list', role, request] as const,
+    /** One question with its history. */
+    detail: (role: Role, id: string) =>
+      [...DECISIONS, 'detail', role, id] as const,
   },
   lineage: {
     /** Every query that follows a number to its source. */

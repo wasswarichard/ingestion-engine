@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../test/support.tsx'
 import { z } from 'zod'
-import { ApiFailure, callApi, failureMessage } from './client.ts'
+import {
+  ApiFailure,
+  callApi,
+  failureDetails,
+  failureMessage,
+} from './client.ts'
 
 const anything = z.unknown()
 
@@ -119,6 +124,16 @@ describe('an answer checked against what the page relies on', () => {
       message:
         'The system answered in a way this page does not understand. Nothing was changed; reload the page.',
     })
+  })
+})
+
+describe('failureDetails', () => {
+  it('gives the fields the API found wrong, and none for anything else', () => {
+    const details = [{ path: 'choice', message: 'Not an account.' }]
+
+    expect(failureDetails(new ApiFailure('validation_error', 'x', details))).toEqual(details)
+    expect(failureDetails(new ApiFailure('conflict', 'x'))).toEqual([])
+    expect(failureDetails(new TypeError('x'))).toEqual([])
   })
 })
 

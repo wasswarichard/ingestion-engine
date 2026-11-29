@@ -114,9 +114,9 @@ describe('the API', { timeout: 30_000 }, () => {
 
   async function decisionId(kind: string): Promise<string> {
     const response = await get('/decisions');
-    const found = (response.body as { id: string; kind: string }[]).find(
-      (decision) => decision.kind === kind,
-    );
+    const found = (
+      response.body as { items: { id: string; kind: string }[] }
+    ).items.find((decision) => decision.kind === kind);
     if (found === undefined) {
       throw new Error(`no decision of kind ${kind}`);
     }
@@ -551,8 +551,13 @@ describe('the API', { timeout: 30_000 }, () => {
       const all = await get('/decisions');
       const decided = await get('/decisions?status=decided');
 
+      type List = {
+        total: number;
+        open: number;
+        items: { kind: string; status: string }[];
+      };
       expect(
-        (all.body as { kind: string; status: string }[]).map((decision) => [
+        (all.body as List).items.map((decision) => [
           decision.kind,
           decision.status,
         ]),
@@ -560,8 +565,40 @@ describe('the API', { timeout: 30_000 }, () => {
         ['overpayments', 'open'],
         ['partner_merge', 'open'],
       ]);
-      expect(decided.body).toEqual([]);
-      expect((await get('/decisions?status=open')).body).toHaveLength(2);
+      expect(all.body).toMatchObject({ total: 2, open: 2 });
+      expect(decided.body).toEqual({ total: 0, open: 2, items: [] });
+      expect((await get('/decisions?status=open')).body).toMatchObject({
+        total: 2,
+      });
+    });
+
+    it('gives the questions a page at a time, with how many there are', async () => {
+      const second = await get('/decisions?limit=1&offset=1');
+
+      expect(second.body).toMatchObject({ total: 2, open: 2 });
+      expect(
+        (second.body as { items: { kind: string }[] }).items.map(
+          (decision) => decision.kind,
+        ),
+      ).toEqual(['partner_merge']);
+      expect((await get('/decisions?offset=5')).body).toMatchObject({
+        total: 2,
+        items: [],
+      });
+    });
+
+    it.each([
+      ['limit=0', 'limit'],
+      ['limit=101', 'limit'],
+      ['offset=-1', 'offset'],
+      ['limit=many', 'limit'],
+    ])('refuses ?%s for the list, naming the field', async (query, field) => {
+      const response = await get(`/decisions?${query}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        error: { details: [{ path: field }] },
+      });
     });
 
     it('refuses a status it does not know', async () => {
@@ -752,13 +789,14 @@ describe('the API', { timeout: 30_000 }, () => {
       const response = await get('/decisions');
 
       expect(
-        (response.body as { kind: string; status: string }[]).map(
-          (decision) => [decision.kind, decision.status],
-        ),
+        (
+          response.body as { items: { kind: string; status: string }[] }
+        ).items.map((decision) => [decision.kind, decision.status]),
       ).toEqual([
         ['partner_merge', 'open'],
         ['overpayments', 'decided'],
       ]);
+      expect(response.body).toMatchObject({ total: 2, open: 1 });
     });
 
     it('answers a fault while applying as a fault, and stores nothing', async () => {

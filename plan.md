@@ -343,7 +343,7 @@ What the finance lead sees:
       one pagination component (page and size in the address, a ceiling
       on the size, "x to y of N", labelled controls, fewer page numbers
       on a phone) for an account's lines and the open items.
-- [ ] U3 Decision queue: evidence, proposal, preview of the effect, apply,
+- [x] U3 Decision queue: evidence, proposal, preview of the effect, apply,
       the changed totals. With it: `@mantine/modals` for the preview
       before an answer is given, `@mantine/notifications` for what an
       answer did.
