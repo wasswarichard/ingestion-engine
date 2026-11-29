@@ -11,7 +11,9 @@ export/*
 node_modules/
 dist/
 coverage/
-reports/
+# Stryker's output, at the top of each application only: `src/reports` is code.
+/backend/reports/
+/frontend/reports/
 .stryker-tmp/
 *.tsbuildinfo
 
