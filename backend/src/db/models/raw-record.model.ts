@@ -33,6 +33,11 @@ export class RawRecord extends Model<
   @Column({ type: DataType.CHAR(64), allowNull: false })
   declare rowHash: string;
 
+  // The row's values by column name (a bank transaction: its JSON object),
+  // split once at landing. Null when the row could not be split.
+  @Column({ type: DataType.JSONB })
+  declare fields: CreationOptional<Record<string, unknown> | null>;
+
   @Column({ type: DataType.TEXT })
   declare outcome: CreationOptional<RawRecordOutcome | null>;
 

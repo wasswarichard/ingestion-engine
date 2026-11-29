@@ -4,6 +4,7 @@ import {
   createScratchDatabase,
   type ScratchDatabase,
 } from './support/scratch-database.js';
+import { ALL_MIGRATIONS, ALL_TABLES } from './support/migrations.js';
 
 describe('migrations on a real database', () => {
   let db: ScratchDatabase;
@@ -29,18 +30,10 @@ describe('migrations on a real database', () => {
   it('applies every migration in order and records it', async () => {
     const applied = await migrateUp(db.sequelize);
 
-    expect(applied).toEqual(['001-foundation']);
-    expect(await tables()).toEqual([
-      'import_run',
-      'raw_record',
-      'run_stage',
-      'source_file',
-      'tenant',
-    ]);
+    expect(applied).toEqual(ALL_MIGRATIONS);
+    expect(await tables()).toEqual(ALL_TABLES);
     const executed = await createMigrator(db.sequelize).executed();
-    expect(executed.map((migration) => migration.name)).toEqual([
-      '001-foundation',
-    ]);
+    expect(executed.map((migration) => migration.name)).toEqual(ALL_MIGRATIONS);
   });
 
   it('does nothing when there is nothing pending', async () => {
@@ -49,20 +42,54 @@ describe('migrations on a real database', () => {
     expect(await migrateUp(db.sequelize)).toEqual([]);
   });
 
+  it('reverts one migration at a time, the newest first', async () => {
+    await migrateUp(db.sequelize);
+
+    const reverted = await createMigrator(db.sequelize).down();
+
+    expect(reverted.map((migration) => migration.name)).toEqual([
+      ALL_MIGRATIONS.at(-1),
+    ]);
+  });
+
   it('reverts completely', async () => {
     await migrateUp(db.sequelize);
 
-    await createMigrator(db.sequelize).down();
+    await createMigrator(db.sequelize).down({ to: 0 });
 
     expect(await tables()).toEqual([]);
     expect(await createMigrator(db.sequelize).executed()).toEqual([]);
   });
 
-  it('can be applied again after a revert', async () => {
+  it('can be applied again after a complete revert', async () => {
     await migrateUp(db.sequelize);
-    await createMigrator(db.sequelize).down();
+    await createMigrator(db.sequelize).down({ to: 0 });
 
-    expect(await migrateUp(db.sequelize)).toEqual(['001-foundation']);
+    expect(await migrateUp(db.sequelize)).toEqual(ALL_MIGRATIONS);
+  });
+
+  it('leaves the earlier schema intact after each single revert', async () => {
+    await migrateUp(db.sequelize);
+    const migrator = createMigrator(db.sequelize);
+
+    // 003 added a column to raw_record; reverting it removes the column.
+    await migrator.down();
+    const columns = await db.sequelize.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_name = 'raw_record' AND column_name = 'fields'`,
+      { type: QueryTypes.SELECT },
+    );
+    expect(columns).toEqual([]);
+
+    // 002 created four tables; reverting it leaves those of 001.
+    await migrator.down();
+    expect(await tables()).toEqual([
+      'import_run',
+      'raw_record',
+      'run_stage',
+      'source_file',
+      'tenant',
+    ]);
   });
 
   it('gives ids and timestamps a default in the database itself', async () => {

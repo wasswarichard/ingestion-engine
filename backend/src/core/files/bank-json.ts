@@ -11,6 +11,8 @@ export interface BankRecord {
   lineNo: number;
   // The transaction exactly as it stands in the file.
   raw: string;
+  // The transaction's fields, parsed from that text.
+  fields: Record<string, unknown>;
 }
 
 export type BankSplitResult =
@@ -138,9 +140,11 @@ function sliceObjects(text: string, start: number): BankRecord[] {
     } else if (char === '}') {
       depth -= 1;
       if (depth === 0) {
+        const raw = text.slice(objectStart, index + 1);
         records.push({
           lineNo: objectLine,
-          raw: text.slice(objectStart, index + 1),
+          raw,
+          fields: JSON.parse(raw) as Record<string, unknown>,
         });
       }
     } else if (char === ']') {

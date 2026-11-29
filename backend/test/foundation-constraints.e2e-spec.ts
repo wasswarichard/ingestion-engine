@@ -190,6 +190,19 @@ describe('what the database itself refuses (migration 001)', () => {
     ).rejects.toThrow(/cannot be changed/);
   });
 
+  it('never lets the stored values of a row be changed', async () => {
+    const stored = await inTenant((t) => row(t, 9));
+
+    await expect(
+      inTenant((t) =>
+        RawRecord.update(
+          { fields: { changed: 'yes' } },
+          { where: { id: stored.id }, transaction: t },
+        ),
+      ),
+    ).rejects.toThrow(/cannot be changed/);
+  });
+
   it('lets the outcome be written once and not again', async () => {
     const stored = await inTenant((t) => row(t, 4));
     await inTenant((t) =>

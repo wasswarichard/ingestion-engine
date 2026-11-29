@@ -26,7 +26,8 @@ merged; this section is updated with each one.
 | Logging: JSON lines, one per request, start-up and migrations | done |
 | Reading values: dates, amounts, rates, encodings, CSV | done |
 | Stage 1, landing: files by content hash, every row raw with its line | done |
-| Validation, invoice versions | planned (B4, B5) |
+| Stage 2, master data: partners, accounts and rates validated and loaded, issues recorded | done |
+| Invoices and their versions | planned (B5) |
 | Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |

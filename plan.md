@@ -233,12 +233,12 @@ Foundation:
 - [x] B2 (e1799c0, pull request 6 merged 2026-11-29) Core parsing: German and ISO dates, German numbers to cents, bank
       amount strings to cents, rates to scaled integers, CSV dialects and
       encodings; money and rounding. Unit tests for every case.
-- [ ] B3 (written 2026-11-29, in review; the minimal run and stage
+- [x] B3 (0b3206a, pull request 7 merged 2026-11-29; the minimal run and stage
       bookkeeping a stage needs moved here from B9, which keeps batches,
       the worker, the lock and resume) Land: register files by hash, store raw rows with line numbers;
       the same file again is a no-op; a broken header fails the stage with
       a readable reason.
-- [ ] B4 Validate and load master data: partners, accounts, rates; issue
+- [ ] B4 (written 2026-11-29, in review) Validate and load master data: partners, accounts, rates; issue
       codes; duplicate-partner proposal; row states and the count
       invariant.
 - [ ] B5 Invoices and versions: parse, validate (arithmetic, dates, sign,

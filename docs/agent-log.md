@@ -257,3 +257,30 @@ first export plus the 48 unchanged rows of the second, as the findings
 said. The bank lines in the findings were off by one against what the
 system stores (they pointed at the `id` line, not the opening brace) and
 are corrected.
+
+### 13. Master data: a design gap, and scripts that failed twice (2026-11-29)
+
+- **A gap in the design, found by building on it.** The second stage has to
+  read values by column name, but landing stored only each row's original
+  line; the header was not in the database. The agent stopped, added
+  migration 003 (the split values beside the text) and changed the merged
+  landing code to fill it. This migration was written after I had approved
+  migration 002 and was flagged to me as not yet reviewed.
+- **Edit scripts that failed, twice.** The agent applied several edits with
+  one script that matches exact text. Twice the script stopped on its first
+  mismatch, because the formatter had re-wrapped the lines since they were
+  written, and the remaining edits were silently not applied. Both times it
+  was caught because each step prints its own exit code and the agent read
+  them before going on (the lesson of entry 11). It then rewrote the
+  affected file whole and used shorter anchors for the rest.
+- **Code simplified before review.** The first version typed the three
+  loaders with a conditional type that inferred the record type from the
+  validator. It worked and nobody could have explained it in a walkthrough.
+  It is now three named types. A non-null assertion on the model's
+  connection was replaced by passing the connection in.
+- **Checked on the real export, counts only.** 420 rows of master data, all
+  loaded, none rejected; a second run changes nothing. The findings match
+  what profiling predicted, row for row: one partner without a country on
+  line 19, one implausible VAT id on line 44, one missing on line 60, one
+  probable duplicate on line 162 pointing at K00004, and 160 checksum
+  notes.

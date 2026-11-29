@@ -134,6 +134,30 @@ describe('stage 1: landing an export', () => {
     );
   });
 
+  it('stores the values of each row by column name, split once at landing', async () => {
+    await land();
+
+    const invoices = await storedRows('invoices.csv');
+    expect(invoices[0].fields).toMatchObject({
+      Rechnungsnr: 'RE-2026-00001',
+      Brutto: '1.190,00',
+      Status: 'open',
+    });
+    const bank = await storedRows('bank_transactions.json');
+    expect(bank[0].fields).toEqual(JSON.parse(BANK).transactions[0]);
+  });
+
+  it('stores no values for a row that could not be split', async () => {
+    files.write(
+      'chart_of_accounts.csv',
+      'account,name,type\r\n1200,Forderungen\r\n',
+    );
+    await land();
+
+    const rows = await storedRows('chart_of_accounts.csv');
+    expect(rows[0].fields).toBeNull();
+  });
+
   it('keeps the umlauts of the file that is not UTF-8', async () => {
     await land();
 
