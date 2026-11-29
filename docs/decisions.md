@@ -761,3 +761,49 @@ they were first committed. What they do is unchanged.
   (`UPDATE "SequelizeMeta" SET name = ... WHERE name = ...`), and the
   application then reported "schema is current". Once a database exists
   that I do not control, a merged migration is never renamed again.
+
+## D59 — A payment is matched by what it says, or it waits (2026-11-29)
+
+A bank transaction is matched only through the invoice numbers in its
+reference: one number with the amount owed, several numbers with their sum,
+one number with less (a part payment) or more (an overpayment). The bank's
+own charges are recognised by their text and the missing counterparty
+account. Nothing else is matched.
+
+- **Reason:** the findings showed that every reference is an invoice number
+  in one of four shapes or not there at all, and that no unreferenced
+  payment has the amount of any open invoice. Matching by amount or by
+  name would therefore only ever produce wrong matches in this data.
+- **What waits, and why each is not guessed:** a payment in dollars (the
+  chart has no account for the exchange-rate difference); a payment for an
+  invoice that itself waits for a decision (booking it would leave a debt
+  on the books with no invoice behind it); a payment that names no invoice.
+- **On the real export:** 1,155 of 1,362 transactions are booked (1,036
+  for the exact amount, 19 over two invoices, 54 part payments, 16
+  overpayments, 30 bank charges); 207 wait (136 whose invoice waits, 38 in
+  dollars, 33 without an invoice number).
+- **Rejected:** a score for "probably this invoice"; treating a lower
+  payment as a cash discount.
+
+## D60 — An overpayment is booked; what happens to it is asked (2026-11-29)
+
+The payment is booked in full: the invoice is settled and the excess is
+credited to the partner on the receivables account without an invoice. A
+finding is recorded against the transaction.
+
+- **Reason:** the money arrived; not booking it would make the bank account
+  in the books disagree with the statement. What is open is only whether
+  the excess is refunded or kept against a later invoice, and that is the
+  finance lead's to say.
+- **The same holds for an invoice reduced after it was paid:** the
+  customer's open amount becomes negative, visibly.
+
+## D61 — The bank account in the books must agree with the statement (2026-11-29)
+
+`verify` gained three checks: every transaction is booked exactly once or
+held; the balance of account 1800 equals the sum of the booked
+transactions; and for every matched payment, what it pays plus any excess
+is the whole transaction. What waits is shown per currency.
+
+- **Reason:** a migration that books invoices correctly and loses a payment
+  is still wrong, and nothing but a comparison with the statement shows it.

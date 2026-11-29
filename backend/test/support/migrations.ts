@@ -7,12 +7,14 @@ export const ALL_MIGRATIONS = [
   '20261129112513-invoices',
   '20261129113000-same-tenant-references',
   '20261129114500-journal',
+  '20261129150000-bank',
 ];
 
 // Every table the migrations create, in alphabetical order.
 export const ALL_TABLES = [
   'account',
   'account_mapping',
+  'bank_transaction',
   'fx_rate',
   'import_run',
   'invoice',
@@ -21,6 +23,7 @@ export const ALL_TABLES = [
   'journal_entry',
   'journal_line',
   'partner',
+  'payment_match',
   'posting_hold',
   'raw_record',
   'run_stage',

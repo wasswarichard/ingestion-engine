@@ -414,3 +414,34 @@ without acting. When I told it to go ahead, it:
 The earlier decision (D55) said the four would not be renamed. It is not
 edited; D58 replaces that part and says why the rename was safe now and
 will not be later.
+
+### 19. The bank: predictions checked, a rule lapsed, a test that guards (2026-11-29)
+
+- **Predicted, then measured.** Before building, the agent wrote down what
+  the findings implied: 1,202 exact matches, 19 payments over two invoices,
+  55 half payments, 18 overpayments, 30 bank charges. The stage booked
+  1,036, 19, 54, 16 and 30. The agent did not accept "close": it
+  reconciled the difference to zero. 38 dollar payments wait (35 exact, 1
+  half, 2 over), and 136 payments wait because their invoice waits. With
+  those, every predicted transaction is accounted for.
+- **The comment rule lapsed, and I caught it.** Two increments after I
+  asked for fewer comments, I asked whether the rule was being followed.
+  The agent checked instead of answering from memory: it listed every
+  comment in the files of this and the previous increment and reported
+  that about a third still restated the code or ran too long, including a
+  ten-line legend. It trimmed them (92 comment lines to 50). A rule in
+  CLAUDE.md does not enforce itself; this one has no gate, so it needs me
+  to look.
+- **A test did its job on its author.** The test that compares the
+  database catalogue with the list of cross-tenant attempts failed as soon
+  as the bank migration added five references the agent had not written
+  attempts for. That test exists because of the isolation gap found in the
+  journal increment; it turned the same mistake into a red test.
+- **Edits by exact text kept failing after formatting.** Three times in
+  this increment a scripted edit stopped because the formatter had
+  re-wrapped the lines it was looking for. Each time it stopped loudly and
+  was noticed at once, but it cost three rounds. The agent now writes such
+  edits as patterns that tolerate whitespace.
+- **Hand-calculated expectations held.** The new verify expectations (5
+  entries, 4,855.00; 18 rows loaded; 2,594.00) were worked out on paper
+  from the fixture before the tests ran, and all passed first time.

@@ -281,6 +281,19 @@ describe('what the database itself refuses in the books', () => {
              CASE n WHEN 1 THEN 5 ELSE 0 END, CASE n WHEN 1 THEN 0 ELSE 5 END
       FROM e, generate_series(1, 2) n`;
 
+    const MATCH = `INSERT INTO payment_match
+      (tenant_id, bank_transaction_id, invoice_id, amount_cents, rule_id)
+      VALUES ($1, $2, $3, 5, 'M-EXACT')`;
+    const BANK_ENTRY = `WITH e AS (
+        INSERT INTO journal_entry
+          (tenant_id, entry_date, rule_id, bank_transaction_id, idempotency_key)
+        VALUES ($1, '2026-04-01', 'PAY-IN', $2, 'bank-x') RETURNING id)
+      INSERT INTO journal_line
+        (tenant_id, entry_id, line_no, account_id, debit_cents, credit_cents)
+      SELECT $1, e.id, n, $3::uuid,
+             CASE n WHEN 1 THEN 5 ELSE 0 END, CASE n WHEN 1 THEN 0 ELSE 5 END
+      FROM e, generate_series(1, 2) n`;
+
     const attempts: [string, () => [string, unknown[]]][] = [
       [
         'run_stage.run_id',
@@ -402,6 +415,32 @@ describe('what the database itself refuses in the books', () => {
           [tenantB, a.version],
         ],
       ],
+      [
+        'bank_transaction.raw_record_id',
+        () => [
+          `INSERT INTO bank_transaction (tenant_id, tx_id, booking_date, value_date, amount_cents, currency, raw_record_id) VALUES ($1, 'TX9', '2026-04-01', '2026-04-01', 5, 'EUR', $2)`,
+          [tenantB, a.raw],
+        ],
+      ],
+      [
+        'payment_match.bank_transaction_id',
+        () => [MATCH, [tenantB, a.bankTx, b.invoice]],
+      ],
+      [
+        'payment_match.invoice_id',
+        () => [MATCH, [tenantB, b.bankTx, a.invoice]],
+      ],
+      [
+        'journal_entry.bank_transaction_id',
+        () => [BANK_ENTRY, [tenantB, a.bankTx, b.revenue]],
+      ],
+      [
+        'posting_hold.bank_transaction_id',
+        () => [
+          `INSERT INTO posting_hold (tenant_id, bank_transaction_id, reason) VALUES ($1, $2, 'r')`,
+          [tenantB, a.bankTx],
+        ],
+      ],
     ];
 
     it.each(attempts)('through %s', async (_column, statement) => {
@@ -411,6 +450,8 @@ describe('what the database itself refuses in the books', () => {
     });
 
     it('while the same statements with its own records are accepted', async () => {
+      await asB(MATCH, [tenantB, b.bankTx, b.invoice]);
+      await asB(BANK_ENTRY, [tenantB, b.bankTx, b.revenue]);
       await asB(LINES, [tenantB, b.entry, b.revenue, b.partner, b.invoice]);
       await asB(ENTRY, [tenantB, b.version, 'own', null, b.revenue]);
       await asB(

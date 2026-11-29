@@ -1,13 +1,11 @@
 import { databaseUrl } from '../db/database.config.js';
 import { verifyExport } from './verify.js';
 
-// The export folder: EXPORT_DIR, or the folder beside the backend.
 export function exportDirFrom(env: NodeJS.ProcessEnv): string {
   return env.EXPORT_DIR ?? '../export';
 }
 
-// The command behind `npm run verify`. Prints what was loaded and each
-// check, and returns the exit code: 0 when every check passed.
+// Returns the exit code: 0 when every check passed.
 export async function main(
   env: NodeJS.ProcessEnv,
   print: (line: string) => void,

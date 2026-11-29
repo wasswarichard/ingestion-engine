@@ -24,8 +24,12 @@ export class JournalEntry extends Model<
   @Column({ type: DataType.TEXT, allowNull: false })
   declare ruleId: string;
 
-  @Column({ type: DataType.UUID, allowNull: false })
-  declare invoiceVersionId: string;
+  // Exactly one of the two is set: what the row is about.
+  @Column({ type: DataType.UUID })
+  declare invoiceVersionId: string | null;
+
+  @Column({ type: DataType.UUID })
+  declare bankTransactionId: string | null;
 
   @Column({ type: DataType.UUID })
   declare reversesId: string | null;

@@ -6,8 +6,7 @@ export interface CheckResult {
   detail: string;
 }
 
-// Each check is one statement that returns how many violations it found
-// and a line of numbers to show. Zero violations means the check passed.
+// One statement per check: the number of violations, and a line of numbers.
 interface Check {
   name: string;
   sql: string;
@@ -15,8 +14,7 @@ interface Check {
 
 const AMOUNT = `'FM999,999,999,990.00'`;
 
-// A version's live booking: an entry for it that is not a reversal and has
-// not been reversed.
+// Live: not a reversal, and not reversed.
 const LIVE_ENTRIES = `
   (SELECT count(*) FROM journal_entry e
    WHERE e.invoice_version_id = c.id AND e.reverses_id IS NULL
@@ -33,16 +31,13 @@ const CHECKS: Check[] = [
                           WHERE r.source_file_id = f.id) stored`,
   },
   {
-    // The bank file is not processed yet; its rows are counted, not checked.
-    name: 'Every row of a processed file has an outcome',
+    name: 'Every row has an outcome',
     sql: `
-      SELECT count(*) FILTER (WHERE r.outcome IS NULL AND f.kind <> 'bank_transactions')::int AS violations,
+      SELECT count(*) FILTER (WHERE r.outcome IS NULL)::int AS violations,
              count(*) FILTER (WHERE r.outcome = 'loaded') || ' loaded, '
              || count(*) FILTER (WHERE r.outcome = 'duplicate') || ' duplicates, '
-             || count(*) FILTER (WHERE r.outcome = 'rejected') || ' rejected, '
-             || count(*) FILTER (WHERE r.outcome IS NULL AND f.kind = 'bank_transactions')
-             || ' bank rows not yet processed' AS detail
-      FROM raw_record r JOIN source_file f ON f.id = r.source_file_id`,
+             || count(*) FILTER (WHERE r.outcome = 'rejected') || ' rejected' AS detail
+      FROM raw_record r`,
   },
   {
     name: 'Every journal entry balances',
@@ -112,6 +107,70 @@ const CHECKS: Check[] = [
       WHERE r.reverses_id IS NOT NULL`,
   },
   {
+    name: 'Every bank transaction is booked once, or held',
+    sql: `
+      WITH state AS (
+        SELECT (SELECT count(*) FROM journal_entry e
+                WHERE e.bank_transaction_id = t.id) AS entries,
+               EXISTS (SELECT 1 FROM posting_hold h
+                       WHERE h.bank_transaction_id = t.id
+                         AND h.released_at IS NULL) AS held
+        FROM bank_transaction t)
+      SELECT count(*) FILTER (WHERE NOT ((entries = 1 AND NOT held)
+                                      OR (entries = 0 AND held)))::int AS violations,
+             count(*) || ' transactions: '
+             || count(*) FILTER (WHERE entries = 1) || ' booked, '
+             || count(*) FILTER (WHERE held) || ' held' AS detail
+      FROM state`,
+  },
+  {
+    // What is not booked waits; it is shown per currency.
+    name: 'The bank account in the books agrees with the statement',
+    sql: `
+      WITH booked AS (
+        SELECT coalesce(sum(t.amount_cents), 0) AS total
+        FROM bank_transaction t
+        WHERE EXISTS (SELECT 1 FROM journal_entry e
+                      WHERE e.bank_transaction_id = t.id)),
+      ledger AS (
+        SELECT coalesce(sum(l.debit_cents) - sum(l.credit_cents), 0) AS balance
+        FROM journal_line l JOIN account a ON a.id = l.account_id
+        WHERE a.number = '1800'),
+      waiting AS (
+        SELECT coalesce(string_agg(currency || ' ' || to_char(total / 100.0, ${AMOUNT}),
+                                   ', ' ORDER BY currency), 'nothing') AS text
+        FROM (SELECT t.currency, sum(t.amount_cents) AS total
+              FROM bank_transaction t
+              WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
+                                WHERE e.bank_transaction_id = t.id)
+              GROUP BY t.currency) per_currency)
+      SELECT (CASE WHEN booked.total <> ledger.balance THEN 1 ELSE 0 END)::int AS violations,
+             'booked ' || to_char(booked.total / 100.0, ${AMOUNT})
+             || ', account 1800 ' || to_char(ledger.balance / 100.0, ${AMOUNT})
+             || '; waiting: ' || waiting.text AS detail
+      FROM booked, ledger, waiting`,
+  },
+  {
+    // What a transaction pays, plus any excess, is all of the transaction.
+    name: 'Every matched payment is booked in full',
+    sql: `
+      SELECT count(*) FILTER (WHERE abs(t.amount_cents) <> bank.total
+                                 OR matched.total > abs(t.amount_cents))::int AS violations,
+             count(*) || ' payments matched to '
+             || coalesce(sum(matched.n), 0) || ' invoices' AS detail
+      FROM bank_transaction t
+      CROSS JOIN LATERAL (SELECT count(*) AS n, sum(m.amount_cents) AS total
+                          FROM payment_match m
+                          WHERE m.bank_transaction_id = t.id) matched
+      CROSS JOIN LATERAL (SELECT sum(l.debit_cents + l.credit_cents) AS total
+                          FROM journal_entry e
+                          JOIN journal_line l ON l.entry_id = e.id
+                          JOIN account a ON a.id = l.account_id
+                          WHERE e.bank_transaction_id = t.id
+                            AND a.number = '1800') bank
+      WHERE matched.n > 0`,
+  },
+  {
     name: 'Every line on receivables or payables names its partner',
     sql: `
       SELECT count(*) FILTER (WHERE l.partner_id IS NULL)::int AS violations,
@@ -121,8 +180,7 @@ const CHECKS: Check[] = [
   },
 ];
 
-// Runs every check against the database as it stands. Run with the owner's
-// connection: the checks look at the whole database, not at one tenant.
+// Run with the owner's connection: the checks look at the whole database.
 export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
   for (const check of CHECKS) {
@@ -142,8 +200,7 @@ export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
   return results;
 }
 
-// The number of rows in every table, and the journal's totals: what must
-// be identical before and after a second run.
+// What must be identical before and after a second run.
 export async function snapshot(sequelize: Sequelize): Promise<string> {
   const tables = await sequelize.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables

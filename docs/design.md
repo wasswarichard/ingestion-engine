@@ -212,7 +212,7 @@ as the pipeline and cannot book anything twice.
 | --- | --- | --- |
 | `M-EXACT` | the reference is one invoice number; amount equals the open amount | certain |
 | `M-NORM` | one number found after normalisation (missing hyphen, inside a sentence) | certain |
-| `M-TWO` | two numbers; amount equals the sum of both open amounts | certain, two matches |
+| `M-SUM` | several numbers; amount equals the sum of their open amounts | certain, one match per invoice |
 | `M-PART` | one number; amount lower than the open amount | certain; the remainder stays open |
 | `M-OVER` | one number; amount higher | certain for the invoice; excess per `PAY-OVER`, and a decision |
 | `M-FEE` | no number; the bank's fee text and no counterparty account | booked by `FEE` |
