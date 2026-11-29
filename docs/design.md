@@ -384,6 +384,7 @@ A claim in this document is backed by something that runs.
 | What else needs no database | logging, the check of input, the shape of an error, the settings | 127 tests |
 | The database and the queue | tests against real PostgreSQL and Redis, each test file in a database of its own: constraints, the balance trigger, tenant isolation, a load killed and taken over, two loads of one tenant | 442 tests |
 | The interface | each screen in its loading, error, empty and filled state, and each action | 132 tests |
+| That the built parts fit together | `npm run smoke`: the built application and worker on a small invented export, walked through in a headless browser: the load, a figure followed to the line of its file, an answer previewed and given, the books before and after, the tax advisor's view | 1 walk of 7 steps |
 | That the tests would notice a wrong rule | mutation testing of `core`: 2,027 small changes to the code, each run against the tests | 97.73 percent noticed; the 46 others are named, each with the reason no test can tell it apart (D97) |
 | That every line runs in a test | coverage, with a gate at 90 percent | 100 percent in both applications |
 | The numbers of the result | `npm run results` writes [results.md](results.md) from the same load, counts and totals only | regenerated for the hand-in |

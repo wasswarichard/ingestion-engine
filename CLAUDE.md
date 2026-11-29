@@ -14,8 +14,8 @@ Agents" (plan first, one reviewed increment per commit, gates before every
 review, adversarial verification), with the product rules of my day job
 (explicit states, nullable fields, guards never loosened).
 
-**Status (2026-11-29): built.** Every increment of plan.md is done except
-the rehearsal (Z2); the browser smoke test (Q2) was cut. Time box:
+**Status (2026-11-29): built.** Every increment of plan.md is done,
+the browser smoke test (Q2) last. Time box:
 2 to 3 days. Hand-in date: not confirmed (plan.md section 5 assumes
 2026-12-01). Repository: `github.com/wasswarichard/ingestion-engine`.
 
@@ -522,7 +522,7 @@ asserts it through the API.
   a tenant that cannot see another tenant's rows.
 - **API:** every endpoint, including the error types and the role boundary.
 - **Web:** component tests for the three states of each panel and for the
-  decision flow; one end-to-end smoke test if time allows (cut first).
+  decision flow; one end-to-end smoke test in a browser (`npm run smoke`).
 - **Never the network, never a model** in a test.
 - Fixtures are synthetic, small and named for what they prove
   (`corrected-pair`, `two-invoices-one-payment`, `usd-on-a-weekend`).

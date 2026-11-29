@@ -921,3 +921,31 @@ will not be later.
 - **Not covered by the rehearsal:** the frontend tests did not run in the
   clone, because the test run stops at the first failing suite. They run
   in the clean checkout of every commit, this one included.
+
+### 35. The browser smoke test (Q2, 2026-11-29)
+
+- **Cut, then asked for.** The plan had cut it (D98). After the rehearsal
+  was merged I asked for it; the agent built it rather than pointing at
+  the cut.
+- **It looked before it asserted.** It first wrote only the part that
+  starts the system, and a throwaway test that printed what each page
+  shows to a screen reader. The real test was written from that output,
+  which is why it finds things by role and name and passed on its first
+  run.
+- **A first run that passes proves little, and the agent treated it so.**
+  It changed one expected total by one unit, saw the walk fail at exactly
+  that step, and put it back. It also counted the databases and Redis
+  keys left behind: none.
+- **The small books could not show the main thing.** No question in the
+  existing invented export books anything when answered. The agent
+  noticed this from the preview ("Nothing is booked") instead of
+  asserting that text, and added one invoice that waits for an account.
+- **A suppression was avoided, not added.** Playwright's way to share a
+  started system between tests needs a construct the linter rejects. The
+  first draft carried a comment that switches the rule off for that
+  line; the agent replaced the construct with start and stop hooks, so
+  no rule is switched off anywhere.
+- **Not covered:** the Docker image and the Compose file. The walk runs
+  the same build as two processes; the image was started in the
+  rehearsal.
+

@@ -355,8 +355,9 @@ Finish:
       with a clear message when `export/` is missing.
 - [x] Q1 Stryker on `src/core/`; survivors killed or named; coverage
       report.
-- [ ] Q2 One end-to-end smoke test in a browser (first to be cut).
-      **Cut on 2026-11-29**, see "Left out".
+- [x] Q2 One end-to-end smoke test in a browser (first to be cut).
+      Cut on 2026-11-29 (D98), then built the same day after the
+      rehearsal (D101): `npm run smoke`.
 - [x] Z1 Documents: design final (including what changes as customer and
       data grow), decision log read through, agent log with scrubbed
       transcripts, results regenerated, "Left out".
@@ -515,8 +516,8 @@ run being visible and resumable, the one command, the six documents.
 The reasons, and where the build differs from the customer document, are
 in the README under "Left out".
 
-- Q2, the browser smoke test: cut, first on the cut line. Nothing else on
-  the cut line was cut.
+- Nothing on the cut line was cut in the end: Q2, the browser smoke
+  test, was cut first and then built (D101).
 - Real authentication and user management.
 - A model at runtime (O6 stayed at its default: no).
 - An export for the tax advisor's software.

@@ -1662,3 +1662,38 @@ where the log no longer held. It found 45 places.
   developer, and "the working agreement" is `CLAUDE.md`. The increment
   ids (P1, A1, B9, B10, U1 to U3) are those of `plan.md`.
 
+## D101 — The browser smoke test is built after all; replaces D98 (2026-11-29)
+
+D98 cut the one test that drives a browser through the whole system. With
+every other increment done and the rehearsal passed, it is built:
+`npm run smoke`.
+
+- **What it does:** starts the built application and the built worker as
+  two processes, on a database of their own on the Compose PostgreSQL and
+  with keys of their own in its Redis, reading a small invented export.
+  A headless Chromium then walks as the finance lead: the export loads by
+  itself and one invoice waits; the books balance; a figure is followed
+  to `invoices.csv:3` and that line of the file is read and compared; the
+  open items equal the balances; an answer is previewed, given, and books
+  the invoice that waited; books, open items and overview show it; the
+  tax advisor reads the books and is not shown the questions. Any error
+  in the browser's console, any answer of 400 or above, and any error in
+  the two processes' logs fails it.
+- **Why not through Docker:** the walk needs a known, invented export and
+  a clean database each time, and Compose mounts `export/` and keeps its
+  volume. Two processes from the same build give that in about ten
+  seconds and leave a running installation alone. What it does not cover
+  is the image and the Compose file; those are covered by the rehearsal,
+  by hand.
+- **Why Playwright:** it waits for what a person would see (roles and
+  names, not selectors), and brings its own browser.
+- **The export:** the small books of the other tests plus one supplier
+  invoice whose description names no account. Without it no question of
+  the small books books anything when answered, and the walk could not
+  show an answer changing the books. Every figure asserted can be worked
+  out by hand from that file.
+- **Not part of `npm run test`:** it needs a build and a browser that is
+  downloaded on first use (about 100 MB). It is its own command.
+- **Rejected:** driving the real export. Its values would then be in the
+  test's assertions, and the customer's data stays out of the repository.
+

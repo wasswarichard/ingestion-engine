@@ -16,6 +16,7 @@
     "build": "npm run build --prefix backend && npm run build --prefix frontend",
     "verify": "npm run verify --prefix backend",
     "results": "npm run results --prefix backend",
-    "mutation": "npm run mutation --prefix backend"
+    "mutation": "npm run mutation --prefix backend",
+    "smoke": "npm run build && npm run smoke --prefix backend"
   }
 }
