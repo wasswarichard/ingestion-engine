@@ -5,11 +5,9 @@ import {
   TENANT_SETTING,
 } from '../../migrations/20261129102540-foundation.js';
 
-// One unit of work for one tenant, in one transaction. The connection gives
-// up the owner's rights and becomes the application role, so row-level
-// security applies. Both settings are LOCAL: they end with the transaction,
-// so a pooled connection cannot carry a tenant into the next request.
-// The work must pass the transaction to every query it makes.
+// Becomes the application role with the tenant set, so row-level security
+// applies. Both are LOCAL: they end with the transaction, so a pooled
+// connection cannot carry a tenant into the next request.
 export async function withTenant<T>(
   sequelize: Sequelize,
   tenantId: string,

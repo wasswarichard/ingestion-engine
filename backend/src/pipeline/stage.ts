@@ -20,10 +20,8 @@ export class StageFailure extends Error {
 
 const logger = new Logger('Pipeline');
 
-// Records a stage as running, then done with counts or failed with the
-// reason. A stage already done is not run again. The status is written in
-// transactions of its own, so "failed" is recorded even when the work's
-// transaction was rolled back.
+// A stage already done is not run again. The status is written in its own
+// transactions, so "failed" is recorded even when the work was rolled back.
 export async function runStage(
   sequelize: Sequelize,
   tenantId: string,

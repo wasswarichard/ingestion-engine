@@ -18,14 +18,9 @@ export type Placement =
   | { ref: string; kind: 'version'; supersedes: string | null }
   | { ref: string; kind: 'conflict'; with: string };
 
-// Places the rows of one invoice number. `known` is in replacement order.
-//   1. Same content as a known version: a duplicate.
-//   2. Nothing known: the first version.
-//   3. 'corrected': replaces the current version (every paid pair in the
-//      export was paid at the corrected amount, docs/data-findings.md Q1).
-//   4. A differing 'open' row: a contradiction; nothing is replaced.
-// Rows are placed 'open' before 'corrected': the export does not order a
-// pair consistently, and a version can only name an existing predecessor.
+// Same content as a known version: duplicate. 'corrected': replaces the
+// current version. A differing 'open' row: a contradiction, nothing replaced.
+// 'open' rows are placed first: the export does not order a pair.
 export function placeRows(
   known: KnownVersion[],
   incoming: IncomingRow[],
