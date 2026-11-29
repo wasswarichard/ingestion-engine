@@ -12,15 +12,30 @@ import { getConnectionToken } from '@nestjs/sequelize';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
 import { queueLoad } from './jobs/cli.js';
+import { jobsConfig } from './jobs/jobs.config.js';
 import { LoadsService } from './jobs/loads.service.js';
 import { LoadCommandModule, WorkerModule } from './jobs/worker.module.js';
 import { SchemaGate } from './db/schema.gate.js';
 import { createLogger } from './logging/logger.js';
 import { main as resultsMain } from './reports/main.js';
+import { exportProblem } from './startup/export-check.js';
 import { main as verifyMain } from './verify/main.js';
 
-/** Starts the HTTP application and listens on `PORT` (3000 by default). */
+/**
+ * Starts the HTTP application and listens on `PORT` (3000 by default).
+ * When it is to load the export by itself and the export is not there, it
+ * says so and does not start.
+ */
 async function bootstrap(): Promise<void> {
+  const config = jobsConfig();
+  const problem = config.autoLoad
+    ? await exportProblem(config.exportDir)
+    : null;
+  if (problem !== null) {
+    console.error(`\nCannot start: ${problem}\n`);
+    process.exitCode = 1;
+    return;
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: createLogger(),
   });

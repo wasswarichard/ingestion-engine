@@ -13,6 +13,7 @@ import { RolesGuard } from './http/roles.js';
 import { TenantContext } from './http/tenant.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LineageController } from './lineage/lineage.controller.js';
+import { FirstLoad } from './loads/first-load.js';
 import { LoadsController } from './loads/loads.controller.js';
 import { QualityController } from './quality/quality.controller.js';
 
@@ -30,6 +31,7 @@ import { QualityController } from './quality/quality.controller.js';
   ],
   providers: [
     TenantContext,
+    FirstLoad,
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: ApiErrorFilter },
   ],

@@ -53,6 +53,11 @@ export interface JobsConfig {
   busyDelayMs: number;
   /** How many loads one worker process runs at the same time. */
   concurrency: number;
+  /**
+   * Whether the application queues the first export's load when it starts.
+   * Off unless `AUTO_LOAD` is `true`: the one command turns it on.
+   */
+  autoLoad: boolean;
 }
 
 function positive(text: string | undefined, fallback: number): number {
@@ -94,5 +99,6 @@ export function jobsConfig(env: NodeJS.ProcessEnv = process.env): JobsConfig {
     lockDurationMs: positive(env.LOAD_LOCK_MS, 30_000),
     busyDelayMs: positive(env.LOAD_BUSY_DELAY_MS, 5_000),
     concurrency: positive(env.LOAD_CONCURRENCY, 2),
+    autoLoad: env.AUTO_LOAD === 'true',
   };
 }

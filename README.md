@@ -12,16 +12,16 @@ the data is described in [export/README.md](export/README.md).
 
 ## Status
 
-**2026-11-29: bootstrap.** The repository, the two applications, the checks
-and the one-command run are in place. The import pipeline is not built yet.
-[plan.md](plan.md) lists every increment and ticks them off as they are
-merged; this section is updated with each one.
+**2026-11-29.** The pipeline, the books, the API and the interface are
+built, and one command runs all of it. [plan.md](plan.md) lists every
+increment and ticks them off as they are merged; this section is updated
+with each one.
 
 | Part | State |
 | --- | --- |
 | Backend (NestJS) with a health endpoint, tests, lint, coverage gate | done |
 | Frontend (React) with a status screen in three states, tests, coverage gate | done |
-| One command: `docker compose up --build` | done |
+| One command: `docker compose up --build` builds, migrates, loads the first export and serves the interface; refuses to start without the export | done |
 | Database connection, migration runner, first migration, tenant isolation | done |
 | Logging: JSON lines, one per request, start-up and migrations | done |
 | Reading values: dates, amounts, rates, encodings, CSV | done |
@@ -63,23 +63,37 @@ docker compose up --build
 Then open <http://localhost:3000>. If port 3000 is taken:
 `APP_PORT=3100 docker compose up --build`.
 
+That one command does all of this, in order:
+
+1. builds the image (backend and interface) and starts PostgreSQL and Redis;
+2. starts the application, which brings the database to the current schema;
+3. queues the load of the first export, which the worker runs: on the
+   export this was built for it takes a few seconds, and the overview
+   shows each stage as it finishes;
+4. serves the interface and the API on port 3000.
+
+The later export (`invoices_delta_<date>.csv`) is not loaded by itself. It
+is new data arriving, so the finance lead starts it from the overview and
+sees what it changes. Stopping and starting again loads nothing twice.
+
+**Without the export it does not start.** If `export/` is missing, empty or
+incomplete, the application says which files are missing and stops:
+
+```text
+Cannot start: The export in /app/export is incomplete. Missing: fx_rates.csv. Put the
+export you received next to docker-compose.yml as the folder "export" and start again.
+```
+
+To start from nothing again (this deletes the loaded books and every
+answer given, not the export):
+
+```bash
+docker compose down -v
+```
+
 No `.env` file is needed. Every setting, with its default and what it
 does, is listed in [.env.example](.env.example); copy it to `.env` to
-change one.
-
-This starts four containers: the application, a worker that runs the
-loads, PostgreSQL and Redis. Until the interface has its button, a load is
-started from a second terminal, the first export before the later one:
-
-```bash
-docker compose exec app node dist/src/main.js load base
-```
-
-```bash
-docker compose exec app node dist/src/main.js load delta-2026-10-31
-```
-
-`docker compose logs -f worker` shows each stage as it finishes.
+change one. `docker compose logs -f worker` shows each stage of a load.
 
 The API is documented at <http://localhost:3000/api/docs> (Swagger; the
 OpenAPI document is at `/api/docs-json`). The page is served by the
@@ -94,9 +108,6 @@ this version; see "Left out". For example:
 curl -H 'x-role: tax_advisor' http://localhost:3000/api/books/trial-balance
 ```
 
-At this stage the page shows that the API is running and that no export has
-been loaded.
-
 ## Develop and test
 
 Requirements: Node 24 (`nvm use` reads `.nvmrc`) and Docker for the
@@ -108,10 +119,11 @@ docker compose up -d db redis   # PostgreSQL on 127.0.0.1:54329, Redis on 127.0.
 npm run setup        # install backend and frontend dependencies
 npm run typecheck    # TypeScript, both applications
 npm run lint         # oxlint, and prettier on the backend
-npm run test         # backend unit and HTTP tests, frontend tests
-npm run coverage     # the same with the 90 percent threshold
+npm run test         # backend unit, database, queue and HTTP tests; frontend tests
+npm run coverage     # the same, failing under 90 percent (it stands at 100)
 npm run build        # production builds
 npm run verify       # load export/ into a scratch database and check the books
+npm run results      # write docs/results.md from the same scratch load
 ```
 
 To work on both applications with reload:
