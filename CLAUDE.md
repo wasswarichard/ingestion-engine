@@ -72,13 +72,19 @@ I lead a live walkthrough and take questions on any decision. So:
    in `backend/src/core/` that imports neither.
 2. **Explain as you go.** After each increment: a short plain-language
    explanation of the design decision and the one or two questions the
-   Agent F team might ask about it. Non-obvious reasoning goes into a code
-   comment, not chat only.
-3. **Every significant decision goes into `docs/decisions.md` in the same
+   Agent F team might ask about it.
+3. **Few comments, and only for why (owner, 2026-11-29).** A comment stays
+   when it states a rule, a trap or a decision the code cannot show: why a
+   half rounds away from zero, why a view needs `security_invoker`. It goes
+   when it restates what the code says, describes a type whose name already
+   does, or narrates steps. No essay at the top of a file: at most three
+   lines saying what the file is for. The longer reasoning belongs in
+   `docs/decisions.md`, where it is already written.
+4. **Every significant decision goes into `docs/decisions.md` in the same
    increment** (number, date, decision, reason, alternative rejected). The
    decision log is a deliverable and is written as we go, never
    reconstructed at the end.
-4. **No new dependency without a one-sentence reason** I can repeat, noted
+5. **No new dependency without a one-sentence reason** I can repeat, noted
    in the decision log. The allowed set is in section 2.
 
 ### HARD RULE — the customer's data stays on this machine
@@ -256,8 +262,10 @@ Do not ask; apply the rule.
   `oxlint`, `prettier`, `@stryker-mutator/*`. Anything else needs its
   sentence.
 - **Migrations are written by hand, by me, when a change makes sense.**
-  One file per schema change in `backend/migrations/` (`NNN-what-it-does.ts`, with
-  `up` and `down`), applied in order, each in one transaction, recorded in
+  One file per schema change in `backend/migrations/`, named by the time it
+  was written as Sequelize's own tool names them
+  (`YYYYMMDDHHMMSS-what-it-does.ts`; owner, 2026-11-29; the first four,
+  `001` to `004`, predate the rule), with `up` and `down`, applied in order, each in one transaction, recorded in
   `SequelizeMeta`. Never `sequelize.sync()`, never a generated migration.
   A migration that has been committed is never edited; a fix is a new file.
   What Sequelize cannot express is raw SQL inside the migration: row-level
@@ -368,6 +376,11 @@ Do not ask; apply the rule.
   constraints, not by "check then insert" in code.
 - **One run at a time per tenant**, enforced by an advisory lock; a second
   start reports the running one instead of racing it.
+- **A reference between tenant tables includes the tenant.** Row-level
+  security checks the row that is written, not what it points to. Every
+  foreign key to a tenant table gets a second key over `(tenant_id, column)`
+  through `referenceWithinTenant`; a test compares the catalogue against the
+  list and fails when one is missing.
 - **Every table carries `tenant_id`**; row-level security scopes every query
   to the session's tenant. One customer today, the isolation is there from
   the first migration. With a connection pool the tenant is set with

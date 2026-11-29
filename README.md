@@ -28,7 +28,8 @@ merged; this section is updated with each one.
 | Stage 1, landing: files by content hash, every row raw with its line | done |
 | Stage 2, master data: partners, accounts and rates validated and loaded, issues recorded | done |
 | Stage 3, invoices: validated, versioned, duplicates and corrections across both exports | done |
-| Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
+| Stage 4, the journal: posting rules, holds for what needs a decision, reversals for corrections | done |
+| Bank matching, decisions | planned (B7, B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
 | API and screens for the finance lead | planned (A1, U1 to U3) |
 
