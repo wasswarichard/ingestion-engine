@@ -334,13 +334,19 @@ What the finance lead sees:
       enforced on the server; readiness (database and queue) beside
       liveness. Tests with supertest, including two decisions on the same
       subject at the same moment and two loads started at once.
-- [ ] U1 UI shell and overview: run status per stage, what loaded, what did
+- [x] U1 UI shell and overview: run status per stage, what loaded, what did
       not, what waits; loading, error and empty states; the failed-run
       banner.
 - [ ] U2 Books and open items, with click-through from a total to journal
-      lines to the source row and its `file:line`.
+      lines to the source row and its `file:line`. With it (owner,
+      2026-11-29): `react-router-dom` for the views;
+      one pagination component (page and size in the address, a ceiling
+      on the size, "x to y of N", labelled controls, fewer page numbers
+      on a phone) for an account's lines and the open items.
 - [ ] U3 Decision queue: evidence, proposal, preview of the effect, apply,
-      the changed totals.
+      the changed totals. With it: `@mantine/modals` for the preview
+      before an answer is given, `@mantine/notifications` for what an
+      answer did.
 
 Finish:
 

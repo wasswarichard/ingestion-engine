@@ -698,3 +698,41 @@ will not be later.
   for the same role on decisions, and the list of loads.
 - **Promise kept:** before pushing, the commit is checked out clean and
   typechecked, after the hidden folder of the previous increment.
+
+### 28. The overview, and a change of component library (U1, 2026-11-29)
+
+- **The browser found what the tests could not.** With the stack running
+  on the real export, the agent started the second export's load from the
+  screen. The load ran and the stages filled in, but the figures in the
+  panel below did not move. The cause was an invalidation that ran when
+  the load was queued, not when it finished. No test had been written for
+  it because nobody had thought of it. Fixed, and now a test.
+- **Then three layout faults, each seen in a screenshot:** status badges
+  cut to "D…", an export's name wrapped over three lines, and on a phone
+  the counts of a stage out of sight inside a scrolling table. The stages
+  became a list that wraps. Checked at phone, tablet and desktop width;
+  the page never scrolls sideways.
+- **I changed the brief half way.** The first version was plain HTML and
+  CSS with 38 passing tests. I then asked for Mantine. The agent kept the
+  tests as the definition of the behaviour, rewrote the components, and
+  the same 38 tests passed with small changes to how they find the role
+  switch.
+- **A sloppy test line, removed.** One expectation was built with a
+  `.replace` on a misspelt string to make it pass. The agent rewrote it as
+  the plain expected text when it adapted the tests.
+- **Not done:** the hard-coded company name of the first status screen is
+  gone, but nothing shows whose books these are; there is no route for it
+  yet.
+- **A second instruction while the work ran: organise React Query
+  properly.** The agent added a key factory, option files per resource and
+  answers checked with zod (D90), and scheduled pagination for the screen
+  that has a list to page. It did not add a pagination component nothing
+  uses.
+- **Where it chose strictness.** A malformed answer could be skipped so
+  that the screen carries on; for books the agent chose to stop and say
+  so, and wrote down why.
+- **A guard stopped one command, and the agent did not work around it.**
+  Its shell was in another repository of mine, whose hook refused the
+  command. Nothing had been written anywhere; the agent confirmed both
+  repositories were clean, went back, and did the step again in smaller
+  pieces.

@@ -290,6 +290,10 @@ Do not ask; apply the rule.
   own CLI and can be called at start-up and from tests), `zod` (validating
   API input and the bank JSON), `csv-parse` (CSV dialects done right),
   `react`, `react-dom`, `react-router-dom`, `@tanstack/react-query`,
+  `@mantine/core`, `@mantine/hooks` and its PostCSS preset (the component
+  library I know best; owner, 2026-11-29), `@tabler/icons-react`,
+  `@mantine/notifications` and `@mantine/modals` when the first screen
+  needs them,
   `vite`, `typescript`, `vitest`, `@vitest/coverage-v8`, `supertest`,
   `jsdom` and `@testing-library/react` (render components in tests),
   `oxlint`, `prettier`, `@stryker-mutator/*`. Anything else needs its
@@ -454,9 +458,29 @@ shown at that moment.
   under "Left out"; the role boundary is enforced server-side all the same.
 - Server state lives in React Query only; URL state in search params; UI
   state in `useState`. No copy of server data in a store.
-- One stylesheet with tokens; no colour or pixel literal in a component.
-  Colour is never the only carrier of state. Icon-only controls carry an
+- React Query, organised (owner, 2026-11-29): every key
+  comes from the factory in `frontend/src/queries/queryKeys.ts`, never an
+  array written in a component; each resource has a `*.options.ts` with
+  its `queryOptions` and mutations; a screen calls `useQuery(xOptions())`.
+  Every answer of the API is checked against a zod schema in
+  `frontend/src/schemas/` before a screen sees it; the types are inferred
+  from the schema, never written beside it.
+- A list that can grow is paged on the server and in the address: the
+  page and its size are search parameters, the size has a ceiling, the
+  pager says "x to y of N" and its controls have labels. One pagination
+  component for all lists.
+- Mantine (owner, 2026-11-29): one
+  theme in `frontend/src/theme.ts`; no colour or pixel literal in a
+  component, only tokens of the theme (`red`, `md`, `dimmed`).
+  `index.css` holds only what a theme cannot say.
+- Reuse first: every data panel goes through `QueryPanel`, which renders
+  loading, error (`ErrorState` with Retry) and data; an empty result is
+  `NoDataFound`. A new component is written only when composing these and
+  Mantine's own does not do it.
+- Colour is never the only carrier of state. Icon-only controls carry an
   `aria-label`. All fetched from the same origin, nothing from a CDN.
+- Checked in a real browser before review, at phone, tablet and desktop
+  width, against the running stack: tests do not see a layout.
 
 ---
 

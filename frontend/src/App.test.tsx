@@ -1,69 +1,84 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
+import { fakeApi, load, quality, renderWithClient } from './test/support.tsx'
 
-// A fresh client per test: no cached answer from another test.
-function renderApp() {
-  const queryClient = new QueryClient()
-  render(
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>,
-  )
-}
-
-function answer(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status })
-}
-
-const healthy = { status: 'ok', service: 'ingestion-engine' }
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+})
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
+const routes = {
+  'GET /loads': [200, [load()]] as [number, unknown],
+  'GET /quality': [200, quality()] as [number, unknown],
+}
+
+const lookingAs = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: 'Looking as' })).getByRole(
+    'radio',
+    { name },
+  ) as HTMLInputElement
+
 describe('App', () => {
-  it('says that it is checking while the API has not answered', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+  it('shows the overview to the finance lead when the address names nobody', async () => {
+    const calls = fakeApi(routes)
 
-    renderApp()
+    renderWithClient(<App />)
 
-    expect(screen.getByText('Checking the API…')).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Ingestion engine',
+    )
+    expect(await screen.findByText('First export')).toBeDefined()
+    expect(calls.every((call) => call.role === 'finance_lead')).toBe(true)
+    expect(lookingAs('Finance lead').checked).toBe(true)
   })
 
-  it('asks the API on its own origin and reports that it runs', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(answer(200, healthy)))
-    vi.stubGlobal('fetch', fetchMock)
+  it('keeps who is looking in the address, and asks nothing the tax advisor may not see', () => {
+    const calls = fakeApi(routes)
+    window.history.replaceState(null, '', '/?role=tax_advisor')
 
-    renderApp()
+    renderWithClient(<App />)
 
-    expect(await screen.findByText(/The API is running/)).toBeDefined()
-    expect(fetchMock).toHaveBeenCalledWith('/api/health')
+    expect(lookingAs('Tax advisor').checked).toBe(true)
+    expect(screen.getByText(/As tax advisor you read the books/)).toBeDefined()
+    expect(calls).toEqual([])
   })
 
-  it('shows an error with Retry when the API answers with a failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(answer(500, {}))))
+  it('changes the address when the role is changed, keeping what else is in it', async () => {
+    fakeApi(routes)
+    window.history.replaceState(null, '', '/?view=overview')
+    renderWithClient(<App />)
+    await screen.findByText('First export')
 
-    renderApp()
+    fireEvent.click(lookingAs('Tax advisor'))
 
-    expect(await screen.findByRole('alert')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined()
-    expect(screen.queryByText(/The API is running/)).toBeNull()
+    expect(window.location.search).toBe('?view=overview&role=tax_advisor')
+    expect(screen.getByText(/As tax advisor you read the books/)).toBeDefined()
+    expect(screen.queryByText('First export')).toBeNull()
   })
 
-  it('asks again on Retry and recovers', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce(answer(200, healthy))
-    vi.stubGlobal('fetch', fetchMock)
+  it('follows the browser going back', async () => {
+    fakeApi(routes)
+    renderWithClient(<App />)
+    fireEvent.click(lookingAs('Tax advisor'))
 
-    renderApp()
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    window.history.replaceState(null, '', '/')
+    fireEvent.popState(window)
 
-    expect(await screen.findByText(/The API is running/)).toBeDefined()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('First export')).toBeDefined()
+  })
+
+  it('takes a role it does not know for the finance lead', async () => {
+    const calls = fakeApi(routes)
+    window.history.replaceState(null, '', '/?role=administrator')
+
+    renderWithClient(<App />)
+
+    await screen.findByText('First export')
+    expect(calls[0].role).toBe('finance_lead')
   })
 })
