@@ -1618,9 +1618,9 @@ not in it.
   e-mail addresses and bank account numbers. Removing them value by value
   from 22 megabytes of output cannot be shown to be complete; leaving the
   output out can.
-- **Then scrubbed:** paths outside this project, e-mail addresses and the
-  names of other projects of mine are replaced by a word in angle
-  brackets.
+- **Then scrubbed:** lines that concern work outside this project are
+  left out; paths, e-mail addresses and account names are replaced by a
+  word in angle brackets.
 - **Then checked:** the transcript and every other document were searched
   for each of the 770 distinct names, contact persons, e-mail addresses,
   bank account numbers and VAT ids of the export. The search found one

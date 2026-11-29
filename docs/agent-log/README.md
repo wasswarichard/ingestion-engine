@@ -10,11 +10,11 @@ purpose.
 
 **What is not:** what the tools were given and what they returned (file
 contents and command output, and with them every row of the export), the
-agent's private reasoning, and system messages. Paths outside this
-project, e-mail addresses and the names of other projects are replaced by
-a word in angle brackets. The result was then searched for every name,
-e-mail address, bank account number and VAT id of the export: none is in
-it.
+agent's private reasoning, and system messages. Lines that concern
+work outside this project are left out as well. Paths, e-mail addresses
+and account names are replaced by a word in angle brackets. The result
+was then searched for every name, e-mail address, bank account number
+and VAT id of the export: none is in it.
 
 | Part | Increment | Messages |
 | --- | --- | --- |
@@ -44,4 +44,4 @@ it.
 | 24 | [Q1](24-q1.md) | 11 |
 | 25 | [Z1](25-z1.md) | 8 |
 | 26 | [Z2](26-z2.md) | 9 |
-| 27 | [Q2](27-q2.md) | 6 |
+| 27 | [Q2](27-q2.md) | 11 |

@@ -9,10 +9,9 @@ SKR04 chart, matched against the bank statement, open items visible, every
 number traceable to its source row, and only the finance lead's own
 decisions put in front of them. `plan.md` holds the increments.
 
-The working method is the one from my Passau course "Developing AI Coding
-Agents" (plan first, one reviewed increment per commit, gates before every
-review, adversarial verification), with the product rules of my day job
-(explicit states, nullable fields, guards never loosened).
+The working method: plan first, one reviewed increment per commit, gates
+before every review, adversarial verification. The product rules:
+explicit states, nullable fields, guards never loosened.
 
 **Status (2026-11-29): built.** Every increment of plan.md is done,
 the browser smoke test (Q2) last. Time box:
@@ -174,7 +173,7 @@ done and green, stop, show me the diff and the gate output, and wait. I say
 the pull request in one step. One review covers one commit. I merge on
 GitHub myself (confirmed 2026-11-29); never run `gh pr merge`.
 
-### What is committed (different from the course)
+### What is committed
 
 Agent F asks for an agent log: how the work was split, what context the
 agents got, what they got wrong. So `CLAUDE.md` and `plan.md` **are
