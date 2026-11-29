@@ -64,6 +64,8 @@ describe('validateBankTransaction', () => {
     [{ amount: '0.00' }, 'amount_zero', 'amount'],
     [{ currency: '' }, 'currency_invalid', 'currency'],
     [{ currency: 'eur' }, 'currency_invalid', 'currency'],
+    [{ currency: 'XEUR' }, 'currency_invalid', 'currency'],
+    [{ currency: 'EUR1' }, 'currency_invalid', 'currency'],
   ])('rejects %j as %s', (change, reason, field) => {
     expect(validateBankTransaction({ ...GOOD, ...change })).toEqual({
       ok: false,

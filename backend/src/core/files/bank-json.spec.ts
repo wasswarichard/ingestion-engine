@@ -91,6 +91,20 @@ describe('splitBankJson', () => {
     );
   });
 
+  it('reads on past an escaped quote that is followed by a brace', () => {
+    const text =
+      '{"transactions":[{"id":"A","reference":"say \\" } ]"},{"id":"B"}]}';
+
+    expect(records(text)).toEqual([
+      {
+        lineNo: 1,
+        raw: '{"id":"A","reference":"say \\" } ]"}',
+        fields: { id: 'A', reference: 'say " } ]' },
+      },
+      { lineNo: 1, raw: '{"id":"B"}', fields: { id: 'B' } },
+    ]);
+  });
+
   it('keeps counting lines after a text that contains a line break', () => {
     const text =
       '{"transactions":[\n{"id":"A","reference":"a\\nb"},\n{"id":"B"}]}';
@@ -202,9 +216,10 @@ describe('splitBankJson', () => {
   ])(
     'refuses %s, which is not a statement with a list of transactions',
     (text) => {
-      expect(splitBankJson(text)).toMatchObject({
+      expect(splitBankJson(text)).toEqual({
         ok: false,
         reason: 'unexpected_shape',
+        detail: 'expected an object with a list "transactions" of objects',
       });
     },
   );

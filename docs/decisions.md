@@ -1476,3 +1476,50 @@ missing files and what to do, and exits with code 1.
   is why it has its own sentence.
 - **Only names of files are checked here.** What is inside them is the
   pipeline's business, row by row, with its own findings.
+
+## D97 — Mutation testing of the pure rules: 97.73 percent, every survivor named (2026-11-29)
+
+Stryker changes the code of `backend/src/core/` one small step at a time
+(a `<` into `<=`, a text into another, a condition into `true`) and runs
+the tests. A change no test notices is a survivor. `npm run mutation`
+runs it in about a minute and fails under 90 percent.
+
+- **Reason:** coverage of 100 percent says every line ran, not that a
+  test would notice if the line were wrong. For parsing, money, matching
+  and posting rules that difference is the point.
+- **Only the pure rules,** with their own tests and no database: 2,026
+  changes are judged in a minute. The pipeline and the API are tested
+  against PostgreSQL, where one change would cost seconds.
+- **Result:** first run 92.05 percent (161 survivors). After 81 more
+  tests (715 to 796) 97.73 percent: 1,962 killed, 17 stopped by time-out (counted
+  as noticed), 46 survivors, none without a test, 1 that ends in an error.
+- **What the 115 killed survivors were:** gaps in the tests, not errors in
+  the rules. Lists never checked entry by entry (the EU countries, the
+  columns each file must have), the field a finding names, patterns never
+  given text before or after the value, and amounts of exactly zero.
+- **No rule was changed and no test was removed** to reach the number.
+
+The 46 that remain cannot be noticed by any test, because the changed code
+behaves the same. By reason:
+
+| Reason the change makes no difference | Where | Count |
+| --- | --- | --- |
+| A check for "no value" in front of a pattern or list test. Without it the pattern is asked about nothing and refuses it too. The check is there for the compiler and the reader. | `validate/account.ts:35,43`; `validate/bank-transaction.ts:70`; `validate/fx-rate.ts:37`; `validate/invoice.ts:89,91,98,116`; `validate/partner.ts:80,113,196`; `ageing.ts:28` | 12 |
+| The empty text used for a missing value is replaced by other text. Both are refused by the parser or the list that reads it next. | `validate/bank-transaction.ts:54,58,62`; `validate/fx-rate.ts:32,40`; `validate/invoice.ts:69,106,110,132,137`; `matching/payment.ts:135`; `matching/reference.ts:31`; `decisions/kinds.ts:140` | 13 |
+| A type check on an answer, in front of a list of texts that would refuse anything else anyway. | `decisions/kinds.ts:209,225`; `matching/payment.ts:113`; `files/bank-json.ts:75` | 4 |
+| A second condition that is always true or false together with the first, after an earlier return. | `posting/payment.ts:117` (3 changes), `171`; `posting/invoice.ts:257`; `matching/reference.ts:43` | 6 |
+| A loop that runs one step past the end and finds nothing there; a start value always replaced before it is read; a count that is always zero because the text has already been accepted as JSON. | `files/bank-json.ts:94,127,130,134` | 4 |
+| The later exports are sorted a second time; the file names were already read in order. | `files/export-files.ts:127` (2 changes) | 2 |
+| Zero treated as negative: the result is zero either way. | `money.ts:160` | 1 |
+| Stryker's own placeholder text put into an empty list or an empty name. It would differ only for a partner or an answer with exactly that text. | `decisions/kinds.ts:115,246`; `posting/rates.ts:33` | 3 |
+| Two rates of one currency for the same day would be ordered differently. The table allows one rate per currency and day, and the lookup is only ever given the table's rows. | `posting/rates.ts:38` | 1 |
+
+- **Not removed in this increment:** the checks and the second sort that
+  the table shows to be without effect. Taking them out changes rules
+  that are otherwise finished, for a number; each is one line that says
+  what the code means.
+- **Dependencies:** `@stryker-mutator/core` and
+  `@stryker-mutator/vitest-runner`, for development only. Both were named
+  in the working agreement from the start.
+- **The report** (`backend/reports/mutation/`) is generated and not
+  committed.

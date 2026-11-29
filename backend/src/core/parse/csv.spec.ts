@@ -120,6 +120,12 @@ describe('parseCsv', () => {
     expect(result.rows.map((row) => row.lineNo)).toEqual([2, 4]);
   });
 
+  it('skips a line of spaces only but still counts it', () => {
+    const result = table('a;b\r\n1;2\r\n   \r\n3;4\r\n');
+
+    expect(result.rows.map((row) => row.lineNo)).toEqual([2, 4]);
+  });
+
   it('counts the lines of a value that spans several lines', () => {
     const result = table('a;b\r\n1;"first\r\nsecond"\r\n3;4\r\n');
 

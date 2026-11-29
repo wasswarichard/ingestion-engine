@@ -116,6 +116,66 @@ describe('planInvoicePosting', () => {
       },
     );
 
+    it.each([
+      ['BE'],
+      ['BG'],
+      ['CY'],
+      ['CZ'],
+      ['EE'],
+      ['ES'],
+      ['FI'],
+      ['GR'],
+      ['HR'],
+      ['HU'],
+      ['IE'],
+      ['IT'],
+      ['LT'],
+      ['LU'],
+      ['LV'],
+      ['MT'],
+      ['PT'],
+      ['RO'],
+      ['SE'],
+      ['SI'],
+      ['SK'],
+    ])('takes %s for a member of the EU as well', (country) => {
+      expect(
+        planInvoicePosting(
+          invoice({
+            vatRate: 0,
+            vat: cents(0),
+            gross: cents(100000),
+            partnerCountry: country,
+          }),
+          context(),
+        ),
+      ).toMatchObject({ kind: 'post', ruleId: 'OUT-EU0' });
+    });
+
+    it('takes a country without a code for one outside the EU', () => {
+      expect(
+        planInvoicePosting(
+          invoice({
+            vatRate: 0,
+            vat: cents(0),
+            gross: cents(100000),
+            partnerCountry: '',
+          }),
+          context(),
+        ),
+      ).toMatchObject({ kind: 'post', ruleId: 'OUT-X0' });
+    });
+
+    it('leaves the VAT line out when the VAT of a tiny invoice is zero', () => {
+      const plan = planInvoicePosting(
+        invoice({ net: cents(2), vat: cents(0), gross: cents(2) }),
+        context(),
+      );
+
+      expect(plan).toMatchObject({ kind: 'post', ruleId: 'OUT-19' });
+      expect(lines(plan)).toEqual(['1200 debit 2 *', '4400 credit 2']);
+    });
+
     it.each([['US'], ['CH'], ['GB']])(
       'books a zero-rated sale to %s as an export',
       (country) => {
@@ -250,6 +310,15 @@ describe('planInvoicePosting', () => {
         });
       },
     );
+
+    it('does not look an account up for an invoice without a description', () => {
+      expect(
+        planInvoicePosting(
+          incoming({ description: null }),
+          context({ expenseAccountFor: () => '6310' }),
+        ),
+      ).toEqual({ kind: 'hold', reason: 'no_account_mapping', detail: {} });
+    });
 
     it.each([[7], [0]])(
       'has no rule for input VAT at %i percent',

@@ -67,6 +67,10 @@ describe('proposedExpenseAccount', () => {
     },
   );
 
+  it('proposes nothing for a description it does not know, whatever the chart has', () => {
+    expect(proposedExpenseAccount('Etwas Neues', () => true)).toBeNull();
+  });
+
   it('proposes nothing when the chart lacks the account', () => {
     expect(proposedExpenseAccount('Schulung + Reise', () => false)).toBeNull();
   });
@@ -97,6 +101,34 @@ describe('partnersNamed', () => {
   });
 });
 
+describe('partnersNamed, in detail', () => {
+  it('gives the partner numbers sorted, whatever the order of the partners', () => {
+    expect(
+      partnersNamed('Nord Bau', [
+        { partnerNo: 'L00102', name: 'Nord Bau GmbH' },
+        { partnerNo: 'K00007', name: 'Nord Bau AG' },
+      ]),
+    ).toEqual(['K00007', 'L00102']);
+  });
+
+  it.each([[null], [''], ['  ']])(
+    'does not take the missing name %j for a partner without a name',
+    (name) => {
+      expect(
+        partnersNamed(name, [{ partnerNo: 'K00009', name: '  ' }]),
+      ).toEqual([]);
+    },
+  );
+
+  it('does not take ss for ß', () => {
+    expect(
+      partnersNamed('Gross Bau', [
+        { partnerNo: 'K00010', name: 'Groß Bau GmbH' },
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('proposedCountry', () => {
   it.each([['DE123456789'], ['DE 123 456 789']])(
     'proposes Germany for the VAT id %s',
@@ -105,12 +137,17 @@ describe('proposedCountry', () => {
     },
   );
 
-  it.each([['ATU12345678'], ['DE12345678'], ['n/a'], [''], [null]])(
-    'proposes nothing for the VAT id %j',
-    (vatId) => {
-      expect(proposedCountry(vatId)).toBeNull();
-    },
-  );
+  it.each([
+    ['ATU12345678'],
+    ['DE12345678'],
+    ['DE1234567890'],
+    ['XDE123456789'],
+    ['n/a'],
+    [''],
+    [null],
+  ])('proposes nothing for the VAT id %j', (vatId) => {
+    expect(proposedCountry(vatId)).toBeNull();
+  });
 });
 
 describe('validateChoice', () => {
@@ -224,6 +261,16 @@ describe('validateChoice', () => {
     },
   );
 
+  it('refuses a partner to keep that is not text, even when the decision lists it', () => {
+    expect(
+      validateChoice(
+        'partner_merge',
+        { keep: 7 },
+        { ...CONTEXT, subject: { partners: [7, 'K00004'] } },
+      ),
+    ).toEqual({ ok: false, reason: 'not_one_of_the_partners' });
+  });
+
   it('refuses any partner to keep when the decision lists none', () => {
     expect(
       validateChoice(
@@ -246,6 +293,9 @@ describe('validateChoice', () => {
   it.each([
     [{ country: 'Germany' }],
     [{ country: 'de' }],
+    [{ country: 'DE1' }],
+    [{ country: '1DE' }],
+    [{ country: ['DE'] }],
     [{ country: 49 }],
     [{}],
   ])('refuses %j as a country', (answer) => {

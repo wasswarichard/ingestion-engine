@@ -139,6 +139,12 @@ describe('planPaymentPosting', () => {
     expect(lines(posting)).toEqual(['1800 credit 1074', '6855 debit 1074']);
   });
 
+  it('takes an amount of zero for money paid, not received', () => {
+    const posting = planPaymentPosting(cents(0), { kind: 'fee' }, everyAccount);
+
+    expect(lines(posting)).toEqual(['1800 credit 0', '6855 debit 0']);
+  });
+
   it.each([['1800'], ['1200'], ['6855']])(
     'waits when the chart has no account %s',
     (missing) => {
@@ -396,6 +402,22 @@ describe('planPaymentPosting', () => {
       expect(lines(posting)).toEqual([
         '1800 debit 10000',
         '1200 credit 10000 *',
+      ]);
+    });
+
+    it('settles nothing on an invoice on which nothing is open', () => {
+      const posting = planPaymentPosting(
+        cents(1000),
+        match('M-OVER', [['RE-2026-00001', 0]], 1000),
+        everyAccount,
+        usd(10000, 0, 0),
+      );
+
+      expect(posting).toMatchObject({ kind: 'post', ruleId: 'PAY-OVER+FX' });
+      expect(lines(posting)).toEqual([
+        '1800 debit 1000',
+        '1200 credit 0 RE-2026-00001 *',
+        '1200 credit 1000 *',
       ]);
     });
 

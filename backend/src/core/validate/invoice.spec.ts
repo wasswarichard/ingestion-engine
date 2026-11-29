@@ -118,9 +118,24 @@ describe('validateInvoice', () => {
     [{ Rechnungsnr: 'XX-2026-00001' }, 'invoice_no_invalid', 'Rechnungsnr'],
     [{ Rechnungsnr: 'ER-K00001-00001' }, 'invoice_no_invalid', 'Rechnungsnr'],
     [{ Rechnungsnr: 'ER-L0010-00001' }, 'invoice_no_invalid', 'Rechnungsnr'],
+    // Something before or after a number that would otherwise be good.
+    [{ Rechnungsnr: 'XRE-2026-00001' }, 'invoice_no_invalid', 'Rechnungsnr'],
+    [{ Rechnungsnr: 'RE-2026-000011' }, 'invoice_no_invalid', 'Rechnungsnr'],
+    [
+      { Rechnungsnr: 'XER-L00101-00001', Partnernr: 'L00101' },
+      'invoice_no_invalid',
+      'Rechnungsnr',
+    ],
+    [
+      { Rechnungsnr: 'ER-L00101-000011', Partnernr: 'L00101' },
+      'invoice_no_invalid',
+      'Rechnungsnr',
+    ],
     [{ Partnernr: '' }, 'partner_no_invalid', 'Partnernr'],
     [{ Partnernr: 'K0001' }, 'partner_no_invalid', 'Partnernr'],
     [{ Partnernr: 'X00001' }, 'partner_no_invalid', 'Partnernr'],
+    [{ Partnernr: 'XK00001' }, 'partner_no_invalid', 'Partnernr'],
+    [{ Partnernr: 'K000011' }, 'partner_no_invalid', 'Partnernr'],
     [{ Partnernr: 'L00101' }, 'partner_does_not_fit_direction', 'Partnernr'],
     [
       { Rechnungsnr: 'ER-L00101-00001', Partnernr: 'K00001' },
@@ -196,6 +211,25 @@ describe('validateInvoice', () => {
   ])('loads the invoice with %j and reports %j', (change, expected) => {
     expect(validateInvoice({ ...GOOD, ...change }).ok).toBe(true);
     expect(codes(change)).toEqual(expected);
+  });
+
+  it.each([
+    [{ Brutto: '1.190,01' }, 'Brutto'],
+    [{ USt: '189,99', Brutto: '1.189,99' }, 'USt'],
+    [{ Faellig: '16.03.2026' }, 'Faellig'],
+    [{ Netto: '0,00', USt: '0,00', Brutto: '0,00' }, 'Brutto'],
+    [{ Beschreibung: '' }, 'Beschreibung'],
+    [{ Rechnungsnr: 'ER-L00999-00001', Partnernr: 'L00101' }, 'Partnernr'],
+  ])('names the field of what it reports for %j: %s', (change, field) => {
+    const result = validateInvoice({ ...GOOD, ...change });
+
+    expect(result.findings.map((item) => item.detail)).toEqual([{ field }]);
+  });
+
+  it('reports nothing when an incoming number names its own supplier', () => {
+    expect(
+      codes({ Rechnungsnr: 'ER-L00101-00001', Partnernr: 'L00101' }),
+    ).toEqual([]);
   });
 
   it('accepts a due date on the invoice date', () => {
