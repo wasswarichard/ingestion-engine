@@ -1178,3 +1178,49 @@ worker's settings through, so a `.env` beside it takes effect.
   database, which are in `docker-compose.yml` already.
 - **Not added:** a library that loads `.env` into the application.
   Compose reads it by itself; on the host the shell does.
+
+## D82 — The results are generated, and hold no row of the export (2026-11-29)
+
+`npm run results` loads the export into a database of its own, runs every
+check of `verify`, reads the reports and writes `docs/results.md`. The
+file is never edited by hand.
+
+- **Reason:** the brief asks for results that are easy to check. A file
+  written by a person can drift from the system; this one cannot, and
+  `git diff` after running the command shows any change.
+- **Tied to its input:** it lists the fingerprint of each export file, so
+  the numbers belong to exactly those files.
+- **Deterministic:** no time of generation, no id. The same export gives
+  the same file, which a test shows.
+- **What is in it:** counts, totals, account numbers and names of the
+  chart, rule and reason names. **What is not:** any partner, invoice
+  number, IBAN or text of a row. The repository is public and the export
+  is not in it; a test fails if a name or number of the test export
+  appears in the output.
+- **State shown:** both exports loaded and no decision answered, because
+  the decisions are the finance lead's and not ours to make for the
+  record.
+
+## D83 — Open items are read from the journal, as of a stated day (2026-11-29)
+
+An open item is the balance of the journal lines on 1200 or 3300 that
+name one invoice, or, without an invoice, one partner. The report groups
+them by age (not due, 1 to 30, 31 to 60, 61 to 90, over 90 days).
+
+- **Reason:** nothing is stored twice, so the open items cannot disagree
+  with the two accounts. A test adds them up against the trial balance.
+- **The day is a parameter.** Without one it is the day of the last bank
+  transaction, the last day the books know anything about. Today's date
+  would make the same books give a different report every day.
+- **A credit is shown as a negative open amount** of the partner
+  (overpaid, or paid without an invoice), not netted against their
+  invoices: that is the finance lead's call.
+- **A partner listed twice appears as the one that is kept**, once the
+  finance lead has said which.
+- **An invoice that waits is not an open item.** It is not in the books
+  yet; it is counted under "waiting" with its reason.
+- **Cost at this size** (`EXPLAIN ANALYZE` on the loaded first export):
+  open items 15 ms, a page of an account's lines 7 ms, one invoice's path
+  under 1 ms. An account's lines are sorted before the page is cut, which
+  is fine for hundreds of lines and would become keyset paging for
+  hundreds of thousands.

@@ -27,13 +27,18 @@ import {
 } from './checks.js';
 
 /** The result of verifying an export. */
-export interface VerifyReport {
+export interface VerifyReport<T = undefined> {
   /** What each stage did, per batch that was loaded. */
   batches: BatchResult[];
   checks: CheckResult[];
   /** True when every check passed. */
   ok: boolean;
+  /** What `inspect` read from the loaded books; absent when not loaded. */
+  inspected?: T;
 }
+
+/** Reads from the loaded books before their database is dropped. */
+export type Inspect<T> = (sequelize: Sequelize, tenantId: string) => Promise<T>;
 
 /**
  * Loads the export and checks the books. Uses a database of its own, created
@@ -43,13 +48,16 @@ export interface VerifyReport {
  * @param serverUrl - A connection to the database server that may create
  *   and drop a database.
  * @param exportDir - The folder that holds the export files.
+ * @param inspect - Reads whatever else is wanted from the loaded books,
+ *   for the results file. Not called when the export could not be loaded.
  * @returns The report. An export that cannot be loaded is reported as one
  *   failed check, not thrown.
  */
-export async function verifyExport(
+export async function verifyExport<T = undefined>(
   serverUrl: string,
   exportDir: string,
-): Promise<VerifyReport> {
+  inspect?: Inspect<T>,
+): Promise<VerifyReport<T>> {
   const name = `verify_${randomBytes(8).toString('hex')}`;
   const server = new Sequelize(serverUrl, { logging: false });
   await server.query(`CREATE DATABASE ${name}`);
@@ -59,7 +67,7 @@ export async function verifyExport(
   const sequelize = new Sequelize(url.toString(), sequelizeOptions());
 
   try {
-    return await verifyIn(sequelize, exportDir);
+    return await verifyIn(sequelize, exportDir, inspect);
   } finally {
     await sequelize.close();
     const again = new Sequelize(serverUrl, { logging: false });
@@ -85,15 +93,16 @@ export function loadFailure(error: unknown): string {
  * Loads every batch in order, runs the checks, then runs every stage again and
  * compares.
  */
-async function verifyIn(
+async function verifyIn<T>(
   sequelize: Sequelize,
   exportDir: string,
-): Promise<VerifyReport> {
+  inspect: Inspect<T> | undefined,
+): Promise<VerifyReport<T>> {
   await migrateUp(sequelize);
   const tenantId = await ensureTenant(sequelize, 'verify', 'Verification');
 
   const batches: BatchResult[] = [];
-  const notLoaded = (detail: string): VerifyReport => ({
+  const notLoaded = (detail: string): VerifyReport<T> => ({
     batches,
     checks: [{ name: 'The export can be loaded', ok: false, detail }],
     ok: false,
@@ -131,5 +140,8 @@ async function verifyIn(
   const after = await snapshot(sequelize);
   checks.push(compareSnapshots(before, after));
 
-  return { batches, checks, ok: checks.every((check) => check.ok) };
+  const report = { batches, checks, ok: checks.every((check) => check.ok) };
+  return inspect === undefined
+    ? report
+    : { ...report, inspected: await inspect(sequelize, tenantId) };
 }

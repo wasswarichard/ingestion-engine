@@ -1,7 +1,8 @@
 /**
  * The entry point of the one image. Its first argument chooses what the
  * process is: nothing serves the API and the interface, `worker` runs the
- * queued loads, `load <batch>` queues one, `verify` checks an export.
+ * queued loads, `load <batch>` queues one, `verify` checks an export,
+ * `results [file]` writes the results file.
  */
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { LoadsService } from './jobs/loads.service.js';
 import { LoadCommandModule, WorkerModule } from './jobs/worker.module.js';
 import { SchemaGate } from './db/schema.gate.js';
 import { createLogger } from './logging/logger.js';
+import { main as resultsMain } from './reports/main.js';
 import { main as verifyMain } from './verify/main.js';
 
 /** Starts the HTTP application and listens on `PORT` (3000 by default). */
@@ -41,6 +43,18 @@ if (command === 'verify') {
     }),
   );
   process.exitCode = await verifyMain(process.env, console.log);
+} else if (command === 'results') {
+  Logger.overrideLogger(
+    createLogger({
+      ...process.env,
+      LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
+    }),
+  );
+  process.exitCode = await resultsMain(
+    process.env,
+    process.argv[3],
+    console.log,
+  );
 } else if (command === 'worker') {
   const worker = await NestFactory.createApplicationContext(WorkerModule, {
     logger: createLogger(),

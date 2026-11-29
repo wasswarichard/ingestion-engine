@@ -14,6 +14,7 @@
     "test": "npm run test --prefix backend && npm run test:e2e --prefix backend && npm run test --prefix frontend",
     "coverage": "npm run test:cov --prefix backend && npm run test:cov --prefix frontend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend",
-    "verify": "npm run verify --prefix backend"
+    "verify": "npm run verify --prefix backend",
+    "results": "npm run results --prefix backend"
   }
 }
