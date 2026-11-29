@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryTypes } from 'sequelize';
-import { DEFAULT_DATABASE_URL } from '../src/db/database.config.js';
 import { migrateUp } from '../src/db/migrate.js';
 import { ImportRun, RunStage } from '../src/db/models/index.js';
 import { ensureTenant, withTenant } from '../src/db/tenant.js';
@@ -19,6 +18,7 @@ import { exportDirFrom, main } from '../src/verify/main.js';
 import { verifyExport } from '../src/verify/verify.js';
 import {
   createScratchDatabase,
+  serverUrl,
   type ScratchDatabase,
 } from './support/scratch-database.js';
 import {
@@ -433,7 +433,7 @@ describe('verifying an export', () => {
       let existedMeanwhile = false;
 
       const report = await verifyExport(
-        DEFAULT_DATABASE_URL,
+        serverUrl(),
         files.dir,
         async () => {
           existedMeanwhile = await exists(name);
@@ -463,7 +463,7 @@ describe('verifying an export', () => {
       const name = mine();
 
       const report = await verifyExport(
-        DEFAULT_DATABASE_URL,
+        serverUrl(),
         files.dir,
         undefined,
         name,
@@ -486,7 +486,7 @@ describe('verifying an export', () => {
     it('reports an export folder that does not exist', async () => {
       const missing = join(files.dir, 'nowhere');
 
-      const report = await verifyExport(DEFAULT_DATABASE_URL, missing);
+      const report = await verifyExport(serverUrl(), missing);
 
       expect(report.ok).toBe(false);
       expect(report.checks[0].detail).toBe(
@@ -497,7 +497,7 @@ describe('verifying an export', () => {
     it('reports an incomplete export', async () => {
       rmSync(join(files.dir, 'partners.csv'));
 
-      const report = await verifyExport(DEFAULT_DATABASE_URL, files.dir);
+      const report = await verifyExport(serverUrl(), files.dir);
 
       expect(report.checks[0]).toEqual({
         name: 'The export can be loaded',
