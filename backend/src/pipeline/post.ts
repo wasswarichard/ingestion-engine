@@ -39,9 +39,11 @@ interface VersionToPost {
   invoice_date: IsoDate;
   description: string | null;
   partner_country: string | null;
+  // How often the version has been booked before (and reversed since).
+  bookings: number;
 }
 
-interface EntryToReverse {
+export interface EntryToReverse {
   entry_id: string;
   entry_date: string;
   invoice_version_id: string;
@@ -94,15 +96,21 @@ async function loadContext(
       rate: rate.rateE4 as RateE4,
     })),
   );
+  const cent = await sequelize.query(
+    `SELECT 1 FROM decision
+     WHERE subject_key = 'one_cent_difference' AND status = 'decided'`,
+    { type: QueryTypes.SELECT, transaction },
+  );
   return {
     expenseAccountFor: (description) => accountByDescription.get(description),
     rateFor,
     accountExists: (account) => accountIdByNumber.has(account),
+    centTreatment: cent.length === 0 ? null : 'add_to_net',
   };
 }
 
 // Same lines, sides exchanged, same date: the two cancel exactly.
-async function reverseEntry(
+export async function reverseEntry(
   tenantId: string,
   entry: EntryToReverse,
   transaction: Transaction,
@@ -159,7 +167,8 @@ async function bookEntry(
       invoiceVersionId: version.version_id,
       bankTransactionId: null,
       reversesId: null,
-      idempotencyKey: `invoice-version:${version.version_id}`,
+      // Numbered: a version is booked again after a decision was changed.
+      idempotencyKey: `invoice-version:${version.version_id}#${version.bookings + 1}`,
     },
     { transaction },
   );
@@ -198,31 +207,37 @@ function releaseHolds(
   );
 }
 
-export async function postInvoices(
+export function postInvoices(
   sequelize: Sequelize,
   tenantId: string,
 ): Promise<StageCounts> {
-  return withTenant(sequelize, tenantId, async (transaction) => {
-    const counts: StageCounts = { posted: 0, reversed: 0, held: 0, nothing: 0 };
+  return withTenant(sequelize, tenantId, (transaction) =>
+    postInvoicesIn(sequelize, tenantId, transaction),
+  );
+}
 
-    const accounts = await Account.findAll({ transaction });
-    const accountIdByNumber = new Map(
-      accounts.map((account) => [account.number, account.id]),
-    );
-    await seedBuiltInMappings(
-      sequelize,
-      tenantId,
-      accountIdByNumber,
-      transaction,
-    );
-    const context = await loadContext(
-      sequelize,
-      accountIdByNumber,
-      transaction,
-    );
+// The same within a transaction the caller already holds (a decision).
+export async function postInvoicesIn(
+  sequelize: Sequelize,
+  tenantId: string,
+  transaction: Transaction,
+): Promise<StageCounts> {
+  const counts: StageCounts = { posted: 0, reversed: 0, held: 0, nothing: 0 };
 
-    const replaced = await sequelize.query<EntryToReverse>(
-      `SELECT e.id AS entry_id, e.entry_date, e.invoice_version_id
+  const accounts = await Account.findAll({ transaction });
+  const accountIdByNumber = new Map(
+    accounts.map((account) => [account.number, account.id]),
+  );
+  await seedBuiltInMappings(
+    sequelize,
+    tenantId,
+    accountIdByNumber,
+    transaction,
+  );
+  const context = await loadContext(sequelize, accountIdByNumber, transaction);
+
+  const replaced = await sequelize.query<EntryToReverse>(
+    `SELECT e.id AS entry_id, e.entry_date, e.invoice_version_id
        FROM journal_entry e
        WHERE e.reverses_id IS NULL
          AND EXISTS (SELECT 1 FROM invoice_version newer
@@ -230,96 +245,100 @@ export async function postInvoices(
          AND NOT EXISTS (SELECT 1 FROM journal_entry r
                          WHERE r.reverses_id = e.id)
        ORDER BY e.created_at, e.id`,
-      { type: QueryTypes.SELECT, transaction },
-    );
-    for (const entry of replaced) {
-      await reverseEntry(tenantId, entry, transaction);
-      counts.reversed += 1;
-    }
-    // A replaced version no longer waits for anything.
-    await sequelize.query(
-      `UPDATE posting_hold SET released_at = now()
+    { type: QueryTypes.SELECT, transaction },
+  );
+  for (const entry of replaced) {
+    await reverseEntry(tenantId, entry, transaction);
+    counts.reversed += 1;
+  }
+  // A replaced version no longer waits for anything.
+  await sequelize.query(
+    `UPDATE posting_hold SET released_at = now()
        WHERE released_at IS NULL
          AND EXISTS (SELECT 1 FROM invoice_version newer
                      WHERE newer.supersedes_id = posting_hold.invoice_version_id)`,
-      { transaction },
-    );
+    { transaction },
+  );
 
-    const versions = await sequelize.query<VersionToPost>(
-      `SELECT c.id AS version_id, c.invoice_id, i.partner_id, i.direction,
+  const versions = await sequelize.query<VersionToPost>(
+    `SELECT c.id AS version_id, c.invoice_id, i.partner_id, i.direction,
               c.kind, c.vat_rate, c.net_cents, c.vat_cents, c.gross_cents,
               c.currency, c.invoice_date, c.description,
-              p.country AS partner_country
+              p.country AS partner_country,
+              (SELECT count(*) FROM journal_entry b
+               WHERE b.invoice_version_id = c.id
+                 AND b.reverses_id IS NULL)::int AS bookings
        FROM invoice_current c
        JOIN invoice i ON i.id = c.invoice_id
        JOIN partner p ON p.id = i.partner_id
-       WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
-                         WHERE e.invoice_version_id = c.id
-                           AND e.reverses_id IS NULL)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM journal_entry e
+         WHERE e.invoice_version_id = c.id AND e.reverses_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                           WHERE r.reverses_id = e.id))
        ORDER BY i.invoice_no`,
-      { type: QueryTypes.SELECT, transaction },
+    { type: QueryTypes.SELECT, transaction },
+  );
+  for (const version of versions) {
+    const plan = planInvoicePosting(
+      {
+        direction: version.direction,
+        kind: version.kind,
+        vatRate: version.vat_rate,
+        net: cents(Number(version.net_cents)),
+        vat: cents(Number(version.vat_cents)),
+        gross: cents(Number(version.gross_cents)),
+        currency: version.currency,
+        invoiceDate: version.invoice_date,
+        description: version.description,
+        partnerCountry: version.partner_country,
+      },
+      context,
     );
-    for (const version of versions) {
-      const plan = planInvoicePosting(
-        {
-          direction: version.direction,
-          kind: version.kind,
-          vatRate: version.vat_rate,
-          net: cents(Number(version.net_cents)),
-          vat: cents(Number(version.vat_cents)),
-          gross: cents(Number(version.gross_cents)),
-          currency: version.currency,
-          invoiceDate: version.invoice_date,
-          description: version.description,
-          partnerCountry: version.partner_country,
-        },
-        context,
-      );
 
-      if (plan.kind === 'nothing') {
-        counts.nothing += 1;
-        continue;
-      }
-      if (plan.kind === 'hold') {
-        await releaseHolds(
-          sequelize,
-          version.version_id,
-          plan.reason,
-          transaction,
-        );
-        // Reopened if it had been released.
-        await sequelize.query(
-          `INSERT INTO posting_hold
+    if (plan.kind === 'nothing') {
+      counts.nothing += 1;
+      continue;
+    }
+    if (plan.kind === 'hold') {
+      await releaseHolds(
+        sequelize,
+        version.version_id,
+        plan.reason,
+        transaction,
+      );
+      // Reopened if it had been released.
+      await sequelize.query(
+        `INSERT INTO posting_hold
              (tenant_id, invoice_version_id, reason, detail)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (invoice_version_id, reason)
            DO UPDATE SET released_at = NULL`,
-          {
-            bind: [
-              tenantId,
-              version.version_id,
-              plan.reason,
-              JSON.stringify(plan.detail),
-            ],
-            transaction,
-          },
-        );
-        counts.held += 1;
-        const key = `held_${plan.reason}`;
-        counts[key] = (counts[key] ?? 0) + 1;
-        continue;
-      }
-      await bookEntry(
-        tenantId,
-        version,
-        plan.ruleId,
-        plan.lines,
-        accountIdByNumber,
-        transaction,
+        {
+          bind: [
+            tenantId,
+            version.version_id,
+            plan.reason,
+            JSON.stringify(plan.detail),
+          ],
+          transaction,
+        },
       );
-      await releaseHolds(sequelize, version.version_id, null, transaction);
-      counts.posted += 1;
+      counts.held += 1;
+      const key = `held_${plan.reason}`;
+      counts[key] = (counts[key] ?? 0) + 1;
+      continue;
     }
-    return counts;
-  });
+    await bookEntry(
+      tenantId,
+      version,
+      plan.ruleId,
+      plan.lines,
+      accountIdByNumber,
+      transaction,
+    );
+    await releaseHolds(sequelize, version.version_id, null, transaction);
+    counts.posted += 1;
+  }
+  return counts;
 }

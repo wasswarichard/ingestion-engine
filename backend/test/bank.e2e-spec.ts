@@ -8,6 +8,7 @@ import { landBatch } from '../src/pipeline/land.js';
 import { loadMasterData } from '../src/pipeline/master-data.js';
 import { postInvoices } from '../src/pipeline/post.js';
 import { findOrCreateRun } from '../src/pipeline/run.js';
+import { decidedMapping } from './support/records.js';
 import {
   createScratchDatabase,
   type ScratchDatabase,
@@ -444,10 +445,12 @@ describe('stage 5: the bank statement', () => {
     expect(await holds()).toEqual(['TX1: invoice_not_booked']);
     // What the finance lead's decision will store.
     await withTenant(db.sequelize, tenantId, (transaction) =>
-      db.sequelize.query(
-        `INSERT INTO account_mapping (tenant_id, description, account_id, source)
-         SELECT $1, 'Schulung + Reise', id, 'decision' FROM account WHERE number = '6310'`,
-        { bind: [tenantId], transaction },
+      decidedMapping(
+        db.sequelize,
+        tenantId,
+        'Schulung + Reise',
+        '6310',
+        transaction,
       ),
     );
     await postInvoices(db.sequelize, tenantId);

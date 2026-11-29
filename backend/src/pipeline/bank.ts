@@ -112,7 +112,9 @@ async function loadInvoices(
                       WHERE m.invoice_id = i.id), 0) AS matched_cents,
             EXISTS (SELECT 1 FROM journal_entry e
                     WHERE e.invoice_version_id = c.id
-                      AND e.reverses_id IS NULL) AS booked
+                      AND e.reverses_id IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM journal_entry r
+                                      WHERE r.reverses_id = e.id)) AS booked
      FROM invoice_current c JOIN invoice i ON i.id = c.invoice_id`,
     { type: QueryTypes.SELECT, transaction },
   );
@@ -200,128 +202,135 @@ function recordHold(
   );
 }
 
-export async function matchBank(
+export function matchBank(
   sequelize: Sequelize,
   tenantId: string,
 ): Promise<StageCounts> {
-  return withTenant(sequelize, tenantId, async (transaction) => {
-    const loaded = await loadKind(sequelize, bankLoader, tenantId, transaction);
-    const counts: StageCounts = {
-      rows: loaded.rows,
-      loaded: loaded.loaded,
-      duplicates: loaded.duplicates,
-      rejected: loaded.rejected,
-      matched: 0,
-      fees: 0,
-      held: 0,
-    };
-    const add = (key: string) => {
-      counts[key] = (counts[key] ?? 0) + 1;
-    };
+  return withTenant(sequelize, tenantId, (transaction) =>
+    matchBankIn(sequelize, tenantId, transaction),
+  );
+}
 
-    const accounts = await Account.findAll({ transaction });
-    const accountIdByNumber = new Map(
-      accounts.map((account) => [account.number, account.id]),
-    );
-    const invoices = await loadInvoices(sequelize, transaction);
+// The same within a transaction the caller already holds (a decision).
+export async function matchBankIn(
+  sequelize: Sequelize,
+  tenantId: string,
+  transaction: Transaction,
+): Promise<StageCounts> {
+  const loaded = await loadKind(sequelize, bankLoader, tenantId, transaction);
+  const counts: StageCounts = {
+    rows: loaded.rows,
+    loaded: loaded.loaded,
+    duplicates: loaded.duplicates,
+    rejected: loaded.rejected,
+    matched: 0,
+    fees: 0,
+    held: 0,
+  };
+  const add = (key: string) => {
+    counts[key] = (counts[key] ?? 0) + 1;
+  };
 
-    const pending = await sequelize.query<TransactionRow>(
-      `SELECT t.id, t.raw_record_id, t.booking_date, t.amount_cents,
+  const accounts = await Account.findAll({ transaction });
+  const accountIdByNumber = new Map(
+    accounts.map((account) => [account.number, account.id]),
+  );
+  const invoices = await loadInvoices(sequelize, transaction);
+
+  const pending = await sequelize.query<TransactionRow>(
+    `SELECT t.id, t.raw_record_id, t.booking_date, t.amount_cents,
               t.currency, t.reference, t.counterparty_iban
        FROM bank_transaction t
        WHERE NOT EXISTS (SELECT 1 FROM journal_entry e
                          WHERE e.bank_transaction_id = t.id)
        ORDER BY t.booking_date, t.tx_id`,
-      { type: QueryTypes.SELECT, transaction },
+    { type: QueryTypes.SELECT, transaction },
+  );
+
+  for (const row of pending) {
+    const amount: Cents = cents(Number(row.amount_cents));
+    let plan: PaymentPlan = planPayment(
+      {
+        amount,
+        currency: row.currency,
+        reference: row.reference,
+        counterpartyIban: row.counterparty_iban,
+      },
+      (invoiceNo) => invoices.get(invoiceNo),
     );
 
-    for (const row of pending) {
-      const amount: Cents = cents(Number(row.amount_cents));
-      let plan: PaymentPlan = planPayment(
-        {
-          amount,
-          currency: row.currency,
-          reference: row.reference,
-          counterpartyIban: row.counterparty_iban,
-        },
-        (invoiceNo) => invoices.get(invoiceNo),
+    if (plan.kind !== 'hold') {
+      const posting = planPaymentPosting(amount, plan, (account) =>
+        accountIdByNumber.has(account),
       );
-
-      if (plan.kind !== 'hold') {
-        const posting = planPaymentPosting(amount, plan, (account) =>
-          accountIdByNumber.has(account),
+      if (posting.kind === 'hold') {
+        plan = posting;
+      } else {
+        const first =
+          plan.kind === 'match'
+            ? (invoices.get(plan.allocations[0].invoiceNo) as KnownInvoice)
+            : null;
+        await bookTransaction(
+          tenantId,
+          row,
+          posting.ruleId,
+          posting.lines,
+          first?.partnerId ?? null,
+          invoices,
+          accountIdByNumber,
+          transaction,
         );
-        if (posting.kind === 'hold') {
-          plan = posting;
+        if (plan.kind === 'fee') {
+          counts.fees += 1;
         } else {
-          const first =
-            plan.kind === 'match'
-              ? (invoices.get(plan.allocations[0].invoiceNo) as KnownInvoice)
-              : null;
-          await bookTransaction(
-            tenantId,
-            row,
-            posting.ruleId,
-            posting.lines,
-            first?.partnerId ?? null,
-            invoices,
-            accountIdByNumber,
-            transaction,
-          );
-          if (plan.kind === 'fee') {
-            counts.fees += 1;
-          } else {
-            for (const allocation of plan.allocations) {
-              const invoice = invoices.get(
-                allocation.invoiceNo,
-              ) as KnownInvoice;
-              await PaymentMatch.create(
-                {
-                  tenantId,
-                  bankTransactionId: row.id,
-                  invoiceId: invoice.invoiceId,
-                  amountCents: String(allocation.cents),
-                  ruleId: plan.ruleId,
-                },
-                { transaction },
-              );
-              // A later transaction in this run sees what is left.
-              invoice.open = cents(invoice.open - allocation.cents);
-            }
-            counts.matched += 1;
-            add(`matched_${plan.ruleId}`);
-            if (plan.excess > 0) {
-              // Booked as the partner's credit; what happens to it is the
-              // finance lead's decision.
-              await storeFindings(
-                sequelize,
+          for (const allocation of plan.allocations) {
+            const invoice = invoices.get(allocation.invoiceNo) as KnownInvoice;
+            await PaymentMatch.create(
+              {
                 tenantId,
-                row.raw_record_id,
-                [finding('warning', 'overpayment')],
-                transaction,
-              );
-            }
+                bankTransactionId: row.id,
+                invoiceId: invoice.invoiceId,
+                amountCents: String(allocation.cents),
+                ruleId: plan.ruleId,
+              },
+              { transaction },
+            );
+            // A later transaction in this run sees what is left.
+            invoice.open = cents(invoice.open - allocation.cents);
           }
-          await sequelize.query(
-            `UPDATE posting_hold SET released_at = now()
-             WHERE bank_transaction_id = $1 AND released_at IS NULL`,
-            { bind: [row.id], transaction },
-          );
-          continue;
+          counts.matched += 1;
+          add(`matched_${plan.ruleId}`);
+          if (plan.excess > 0) {
+            // Booked as the partner's credit; what happens to it is the
+            // finance lead's decision.
+            await storeFindings(
+              sequelize,
+              tenantId,
+              row.raw_record_id,
+              [finding('warning', 'overpayment')],
+              transaction,
+            );
+          }
         }
+        await sequelize.query(
+          `UPDATE posting_hold SET released_at = now()
+             WHERE bank_transaction_id = $1 AND released_at IS NULL`,
+          { bind: [row.id], transaction },
+        );
+        continue;
       }
-
-      await recordHold(
-        sequelize,
-        tenantId,
-        row.id,
-        plan.reason,
-        plan.detail,
-        transaction,
-      );
-      counts.held += 1;
-      add(`held_${plan.reason}`);
     }
-    return counts;
-  });
+
+    await recordHold(
+      sequelize,
+      tenantId,
+      row.id,
+      plan.reason,
+      plan.detail,
+      transaction,
+    );
+    counts.held += 1;
+    add(`held_${plan.reason}`);
+  }
+  return counts;
 }

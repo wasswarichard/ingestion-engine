@@ -8,6 +8,7 @@ export const ALL_MIGRATIONS = [
   '20261129113000-same-tenant-references',
   '20261129114500-journal',
   '20261129150000-bank',
+  '20261129180000-decisions',
 ];
 
 // Every table the migrations create, in alphabetical order.
@@ -15,6 +16,8 @@ export const ALL_TABLES = [
   'account',
   'account_mapping',
   'bank_transaction',
+  'decision',
+  'decision_answer',
   'fx_rate',
   'import_run',
   'invoice',

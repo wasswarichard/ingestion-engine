@@ -807,3 +807,80 @@ is the whole transaction. What waits is shown per currency.
 
 - **Reason:** a migration that books invoices correctly and loses a payment
   is still wrong, and nothing but a comparison with the statement shows it.
+
+## D62 — A decision is one question about many items, and its answer is a rule (2026-11-29)
+
+A decision is raised per subject, not per invoice: one per supplier
+description without an expense account, and one for all invoices whose
+gross is a cent away from net plus VAT. Its key is a fact from the data
+(`expense_account:<description>`), so a re-run or the next export finds the
+same decision and never asks twice. The answer to an expense-account
+decision is stored as an account mapping that names the decision.
+
+- **Reason:** the finance lead has an afternoon. On the real export six
+  decisions unlock 160 invoices and, behind them, 136 payments.
+- **A proposal only where there is a basis.** Consulting, maintenance and
+  training have an account whose name says so. For AWS and Hetzner two
+  accounts are equally plausible, so nothing is proposed.
+- **Applies to the future:** an invoice with the same description in a
+  later export is booked without a question.
+- **Checked:** `verify` fails if anything waits for an account or for the
+  cent and no decision of the same tenant exists for it.
+
+## D63 — The preview is the decision itself, rolled back (2026-11-29)
+
+"What will this do" is answered by applying the decision in a transaction
+and rolling it back. There is no second implementation that estimates.
+
+- **Reason:** an estimate that differs from the effect is worse than none.
+  A test compares preview and effect field by field.
+- **Cost:** a preview takes as long as applying, because it runs the Post
+  and Match steps. Measured and revisited in P1.
+
+## D64 — An answer can be replaced; nothing is lost (2026-11-29)
+
+Replaces what the migration reviewed earlier in this increment did, which
+refused a second answer. `decision` holds the current answer;
+`decision_answer` holds every answer in order and cannot be updated or
+deleted. A changed expense account reverses the live bookings made under
+the old account and books them again, in the same transaction. A decision
+cannot go back to open, and the same answer twice is refused.
+
+- **Reason:** `docs/customer.md` promises that a decision can be changed
+  later and that the books then show both. A final answer would have made
+  a mistyped account permanent.
+- **Payments are not touched:** they are matched to the invoice, not to a
+  booking, so bank and payables do not move when an invoice is rebooked.
+- **On the real export:** changing one answer reversed 30 bookings and
+  made 30 new ones; all checks passed afterwards.
+
+## D65 — The cent goes to the net amount, gross as stated (2026-11-29)
+
+For the 24 invoices whose gross is one cent away from net plus VAT, the
+only treatment offered is: book the gross the invoice states, the VAT as
+stated, and let the net carry the cent. The entry's rule id ends in
+`+CENT`.
+
+- **Reason:** the gross is what the partner pays and what the bank shows;
+  the VAT is what is declared. The net is the only amount nobody outside
+  sees. Total effect on the real export: 24 cents.
+- **Still a decision:** the system does not choose it silently; until the
+  finance lead says so the invoices wait.
+- **Rejected:** a rounding-difference account, which the chart does not
+  have.
+
+## D66 — Background work runs on BullMQ and Redis (2026-11-29)
+
+Replaces D25. Loads run as jobs on a queue (`@nestjs/bullmq`, Redis in
+Compose) with retries and backoff; `import_run` and `run_stage` stay the
+record of what was done, and a retried job continues at the stage that
+failed. Built in B9.
+
+- **Reason:** the job description names queues, safe retries and recovery
+  from partial failures as core experience, and the owner asked for it.
+  D25's loop with an advisory lock met the customer's need with less; it
+  did not show that experience.
+- **Cost:** one more service to run and to test against. Tests use a real
+  Redis, as they use a real database.
+- **Unchanged:** safety does not depend on the queue. Every stage is
+  idempotent, so a job that runs twice changes nothing.

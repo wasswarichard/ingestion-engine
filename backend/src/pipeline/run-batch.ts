@@ -1,5 +1,6 @@
 import type { Sequelize } from 'sequelize';
 import { matchBank } from './bank.js';
+import { raiseDecisions } from './decide.js';
 import { loadInvoices } from './invoices.js';
 import { landBatch } from './land.js';
 import { loadMasterData } from './master-data.js';
@@ -27,7 +28,7 @@ export async function runBatch(
   await setRunStatus(sequelize, tenantId, run.id, 'running');
 
   const steps: [
-    'land' | 'parse' | 'resolve' | 'post' | 'match',
+    'land' | 'parse' | 'resolve' | 'post' | 'match' | 'decide',
     () => Promise<StageCounts>,
   ][] = [
     ['land', () => landBatch(sequelize, tenantId, run.id, exportDir, batch)],
@@ -35,6 +36,7 @@ export async function runBatch(
     ['resolve', () => loadInvoices(sequelize, tenantId)],
     ['post', () => postInvoices(sequelize, tenantId)],
     ['match', () => matchBank(sequelize, tenantId)],
+    ['decide', () => raiseDecisions(sequelize, tenantId)],
   ];
   const stages: BatchResult['stages'] = [];
   try {

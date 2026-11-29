@@ -16,7 +16,8 @@ export type RecordIds = Record<
   | 'invoice'
   | 'version'
   | 'entry'
-  | 'bankTx',
+  | 'bankTx'
+  | 'decision',
   string
 >;
 
@@ -103,7 +104,13 @@ export async function buildRecords(
      RETURNING id`,
     [tenantId, await rawRecord()],
   );
+  const decision = await insert(
+    `INSERT INTO decision (tenant_id, kind, subject_key, status)
+     VALUES ($1, 'expense_account', 'expense_account:x', 'open') RETURNING id`,
+    [tenantId],
+  );
   return {
+    decision,
     bankTx,
     run,
     file,
@@ -116,4 +123,31 @@ export async function buildRecords(
     version,
     entry,
   };
+}
+
+// What an answered decision leaves behind: the decision and the mapping that
+// names it. Replaces a built-in mapping of the same description.
+export async function decidedMapping(
+  sequelize: Sequelize,
+  tenantId: string,
+  description: string,
+  accountNumber: string,
+  transaction: Transaction,
+): Promise<void> {
+  await sequelize.query(
+    `WITH d AS (
+       INSERT INTO decision
+         (tenant_id, kind, subject_key, status, choice, decided_by, decided_at)
+       VALUES ($1, 'expense_account', 'expense_account:' || $2, 'decided',
+               jsonb_build_object('account', $3::text), 'test', now())
+       RETURNING id)
+     INSERT INTO account_mapping
+       (tenant_id, description, account_id, source, decision_id)
+     SELECT $1, $2, a.id, 'decision', d.id
+     FROM d, account a WHERE a.number = $3
+     ON CONFLICT ON CONSTRAINT account_mapping_description_unique
+     DO UPDATE SET account_id = EXCLUDED.account_id, source = 'decision',
+                   decision_id = EXCLUDED.decision_id`,
+    { bind: [tenantId, description, accountNumber], transaction },
+  );
 }

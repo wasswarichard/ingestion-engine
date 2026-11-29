@@ -29,6 +29,7 @@ const context = (change: Partial<PostingContext> = {}): PostingContext => ({
       ? { rate: 12500 as RateE4, rateDate: '2026-03-16' as IsoDate }
       : undefined,
   accountExists: (account) => CHART.includes(account),
+  centTreatment: null,
   ...change,
 });
 
@@ -290,6 +291,35 @@ describe('planInvoicePosting', () => {
         });
       },
     );
+
+    it.each([
+      // Net 1,000.00 and VAT 190.00; gross a cent above, then a cent below.
+      [
+        119001,
+        ['1200 debit 119001 *', '4400 credit 100001', '3806 credit 19000'],
+      ],
+      [
+        118999,
+        ['1200 debit 118999 *', '4400 credit 99999', '3806 credit 19000'],
+      ],
+    ])(
+      'books gross %i as stated once the finance lead has said so, the cent going to net',
+      (gross, expected) => {
+        const plan = planInvoicePosting(
+          invoice({ gross: cents(gross) }),
+          context({ centTreatment: 'add_to_net' }),
+        );
+
+        expect(plan).toMatchObject({ kind: 'post', ruleId: 'OUT-19+CENT' });
+        expect(lines(plan)).toEqual(expected);
+      },
+    );
+
+    it('does not mark an invoice that adds up, whatever the treatment', () => {
+      expect(
+        planInvoicePosting(invoice(), context({ centTreatment: 'add_to_net' })),
+      ).toMatchObject({ kind: 'post', ruleId: 'OUT-19' });
+    });
 
     it('waits when VAT is charged at a rate of zero', () => {
       expect(

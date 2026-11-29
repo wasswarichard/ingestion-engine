@@ -250,10 +250,116 @@ describe('what the database itself refuses in the books', () => {
       await expect(
         asA(
           `INSERT INTO account_mapping (tenant_id, description, account_id, source)
-           VALUES ($1, 'x', $2, 'decision')`,
+           VALUES ($1, 'x', $2, 'built_in')`,
           [tenantA, a.receivables],
         ),
       ).rejects.toThrow(/account_mapping_description_unique/);
+    });
+  });
+
+  describe('decisions', () => {
+    const insertDecision = (key: string, rest: string, values: string) =>
+      asA(
+        `INSERT INTO decision (tenant_id, kind, subject_key, ${rest})
+         VALUES ($1, 'expense_account', $2, ${values})`,
+        [tenantA, key],
+      );
+
+    it('refuses a status it does not know, and a second decision about one subject', async () => {
+      await expect(insertDecision('k1', 'status', `'maybe'`)).rejects.toThrow(
+        /decision_status_check/,
+      );
+      await expect(
+        insertDecision('expense_account:x', 'status', `'open'`),
+      ).rejects.toThrow(/decision_subject_unique/);
+    });
+
+    it.each([
+      ['decided without an answer', 'status', `'decided'`],
+      [
+        'decided without a name',
+        'status, choice, decided_at',
+        `'decided', '{}', now()`,
+      ],
+      [
+        'decided without a time',
+        'status, choice, decided_by',
+        `'decided', '{}', 'x'`,
+      ],
+      ['open with an answer', 'status, choice', `'open', '{}'`],
+    ])('refuses a decision %s', async (_what, rest, values) => {
+      await expect(insertDecision('k2', rest, values)).rejects.toThrow(
+        /decision_answer_check/,
+      );
+    });
+
+    it.each([[`kind = 'one_cent'`], [`subject_key = 'expense_account:other'`]])(
+      'refuses to change what a decision is about: %s',
+      async (change) => {
+        await expect(
+          asA(`UPDATE decision SET ${change} WHERE id = $1`, [a.decision]),
+        ).rejects.toThrow(/what a decision is about cannot be changed/);
+      },
+    );
+
+    it('lets an answer be replaced, and refuses to reopen the decision', async () => {
+      // As tenant B, whose decision no other test reads.
+      await asB(
+        `UPDATE decision SET status = 'decided', decided_by = 'x', decided_at = now(),
+           choice = '{"account":"6300"}' WHERE id = $1`,
+        [b.decision],
+      );
+      await asB(
+        `UPDATE decision SET choice = '{"account":"6825"}' WHERE id = $1`,
+        [b.decision],
+      );
+
+      await expect(
+        asB(
+          `UPDATE decision SET status = 'open', choice = NULL, decided_by = NULL,
+             decided_at = NULL WHERE id = $1`,
+          [b.decision],
+        ),
+      ).rejects.toThrow(/an answered decision cannot be reopened/);
+    });
+
+    it('keeps answers in order and refuses to change one', async () => {
+      const add = (answerNo: number) =>
+        asA(
+          `INSERT INTO decision_answer (tenant_id, decision_id, answer_no, choice, decided_by)
+           VALUES ($1, $2, $3, '{}', 'x')`,
+          [tenantA, a.decision, answerNo],
+        );
+      await add(1);
+
+      await expect(add(1)).rejects.toThrow(/decision_answer_no_unique/);
+      await expect(add(0)).rejects.toThrow(/decision_answer_no_check/);
+      await expect(
+        asA(
+          `UPDATE decision_answer SET decided_by = 'y' WHERE decision_id = $1`,
+          [a.decision],
+        ),
+      ).rejects.toThrow(/an answer given cannot be changed/);
+      await expect(
+        asA(`DELETE FROM decision_answer WHERE decision_id = $1`, [a.decision]),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it('refuses a decided mapping without its decision, and a built-in one with one', async () => {
+      await expect(
+        asA(
+          `INSERT INTO account_mapping (tenant_id, description, account_id, source)
+           VALUES ($1, 'y', $2, 'decision')`,
+          [tenantA, a.revenue],
+        ),
+      ).rejects.toThrow(/account_mapping_decision_check/);
+      await expect(
+        asA(
+          `INSERT INTO account_mapping (tenant_id, description, account_id, source, decision_id)
+           VALUES ($1, 'y', $2, 'built_in', $3)`,
+          [tenantA, a.revenue, a.decision],
+        ),
+      ).rejects.toThrow(/account_mapping_decision_check/);
     });
   });
 
@@ -433,6 +539,20 @@ describe('what the database itself refuses in the books', () => {
       [
         'journal_entry.bank_transaction_id',
         () => [BANK_ENTRY, [tenantB, a.bankTx, b.revenue]],
+      ],
+      [
+        'account_mapping.decision_id',
+        () => [
+          `INSERT INTO account_mapping (tenant_id, description, account_id, source, decision_id) VALUES ($1, 'd', $2, 'decision', $3)`,
+          [tenantB, b.revenue, a.decision],
+        ],
+      ],
+      [
+        'decision_answer.decision_id',
+        () => [
+          `INSERT INTO decision_answer (tenant_id, decision_id, answer_no, choice, decided_by) VALUES ($1, $2, 99, '{}', 'x')`,
+          [tenantB, a.decision],
+        ],
       ],
       [
         'posting_hold.bank_transaction_id',

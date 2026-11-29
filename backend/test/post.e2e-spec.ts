@@ -7,6 +7,7 @@ import { landBatch } from '../src/pipeline/land.js';
 import { loadMasterData } from '../src/pipeline/master-data.js';
 import { postInvoices } from '../src/pipeline/post.js';
 import { findOrCreateRun } from '../src/pipeline/run.js';
+import { decidedMapping } from './support/records.js';
 import {
   createScratchDatabase,
   type ScratchDatabase,
@@ -280,7 +281,7 @@ describe('stage 4: posting invoices to the journal', () => {
     await loadBase([OUT_19]);
 
     const [line] = await db.sequelize.query<Record<string, unknown>>(
-      `SELECT e.entry_date, e.idempotency_key = 'invoice-version:' || v.id AS keyed,
+      `SELECT e.entry_date, e.idempotency_key = 'invoice-version:' || v.id || '#1' AS keyed,
               i.invoice_no, p.partner_no, r.line_no
        FROM journal_entry e
        JOIN invoice_version v ON v.id = e.invoice_version_id
@@ -390,10 +391,12 @@ describe('stage 4: posting invoices to the journal', () => {
       await loadBase([IN_UNMAPPED]);
       // What a decision of the finance lead will store.
       await withTenant(db.sequelize, tenantId, (transaction) =>
-        db.sequelize.query(
-          `INSERT INTO account_mapping (tenant_id, description, account_id, source)
-           SELECT $1, 'Schulung + Reise', id, 'decision' FROM account WHERE number = '6825'`,
-          { bind: [tenantId], transaction },
+        decidedMapping(
+          db.sequelize,
+          tenantId,
+          'Schulung + Reise',
+          '6825',
+          transaction,
         ),
       );
 
@@ -413,10 +416,14 @@ describe('stage 4: posting invoices to the journal', () => {
 
     it('does not replace a mapping the finance lead has decided', async () => {
       await loadBase([IN_MAPPED]);
-      await db.sequelize.query(
-        `UPDATE account_mapping SET source = 'decision',
-           account_id = (SELECT id FROM account WHERE number = '6825')
-         WHERE description = 'Miete Lagerhalle'`,
+      await withTenant(db.sequelize, tenantId, (transaction) =>
+        decidedMapping(
+          db.sequelize,
+          tenantId,
+          'Miete Lagerhalle',
+          '6825',
+          transaction,
+        ),
       );
 
       await postInvoices(db.sequelize, tenantId);
