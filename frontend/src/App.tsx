@@ -1,8 +1,15 @@
+/**
+ * The root component of the interface. Sits at the top of the React tree,
+ * inside the query client that `main.tsx` provides.
+ */
 import { useQuery } from '@tanstack/react-query'
 import { fetchHealth } from './api/health.ts'
 
-// Every panel renders its three states explicitly: loading, error with
-// Retry, and data.
+/**
+ * The page of the application: for now one panel that says whether the API
+ * is reachable. Every panel renders its three states explicitly: loading,
+ * error with Retry, and data.
+ */
 function App() {
   const health = useQuery({
     queryKey: ['health'],

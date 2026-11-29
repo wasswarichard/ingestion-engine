@@ -1,3 +1,8 @@
+/**
+ * The entry point of the one image. Its first argument chooses what the
+ * process is: nothing serves the API and the interface, `worker` runs the
+ * queued loads, `load <batch>` queues one, `verify` checks an export.
+ */
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -12,6 +17,7 @@ import { SchemaGate } from './db/schema.gate.js';
 import { createLogger } from './logging/logger.js';
 import { main as verifyMain } from './verify/main.js';
 
+/** Starts the HTTP application and listens on `PORT` (3000 by default). */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: createLogger(),
@@ -25,8 +31,7 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
   new Logger('Bootstrap').log('Listening', { port: Number(port) });
 }
-// `node dist/src/main verify` checks an export instead of serving;
-// `worker` runs the queued loads; `load <batch>` queues one.
+
 const command = process.argv[2];
 if (command === 'verify') {
   Logger.overrideLogger(

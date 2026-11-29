@@ -1,6 +1,14 @@
-// Supplier descriptions with one obvious account in this customer's chart
-// (docs/data-findings.md, Q7). Anything else waits for a decision: there
-// is no default account.
+/**
+ * The expense accounts known before the finance lead decides anything. Data
+ * for the invoice posting rules (Post stage); core layer: no NestJS, no
+ * database.
+ */
+
+/**
+ * The expense account by supplier invoice description, for descriptions
+ * with one obvious account in this customer's chart (docs/data-findings.md,
+ * Q7). Anything else waits for a decision: there is no default account.
+ */
 export const BUILT_IN_MAPPINGS: Record<string, string> = {
   'Bewirtung Kundentermin': '6640',
   'Rohmaterial Stahlprofile': '5400',

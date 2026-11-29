@@ -1,18 +1,33 @@
+/**
+ * Splits a CSV file of the export into its header and rows, keeping each
+ * row's line number and original text so a booking can be traced back to
+ * it. A pure rule used when a file is landed: no NestJS, no database.
+ */
+
 import { parse } from 'csv-parse/sync';
 
+/** The field separators the export's CSV files use. */
 export type CsvDelimiter = ',' | ';';
 
+/** One data row of a CSV file. */
 export interface CsvRow {
-  // Line of the file on which the row starts; the header is line 1.
+  /** Line of the file on which the row starts; the header is line 1. */
   lineNo: number;
+  /** The row's text as it stood in the file, without its line ending. */
   raw: string;
-  // Null when the row has not exactly as many fields as the header.
+  /**
+   * The row's fields by column name. Null when the row has not exactly as
+   * many fields as the header.
+   */
   values: Record<string, string> | null;
 }
 
+/** A CSV file split into its header and rows. */
 export interface CsvTable {
   delimiter: CsvDelimiter;
+  /** The column names, without surrounding spaces. */
   header: string[];
+  /** The data rows in file order; empty lines are left out. */
   rows: CsvRow[];
 }
 
@@ -21,11 +36,22 @@ interface RawRecord {
   raw: string;
 }
 
+/**
+ * A split CSV file, or why it could not be split: 'empty_file' when the
+ * first line is blank, 'unreadable' when the parser gives up (`detail` is
+ * its message).
+ */
 export type CsvResult =
   | { ok: true; table: CsvTable }
   | { ok: false; reason: 'empty_file' | 'unreadable'; detail: string };
 
-// Whichever of the two occurs more often in the header line.
+/**
+ * Tells whether a file separates its fields with semicolons or commas:
+ * whichever occurs more often in the header line, a comma when they tie.
+ *
+ * @example
+ * detectDelimiter('number;name;type') // ';'
+ */
 export function detectDelimiter(headerLine: string): CsvDelimiter {
   const semicolons = headerLine.split(';').length - 1;
   const commas = headerLine.split(',').length - 1;
@@ -40,8 +66,13 @@ function lineBreaksIn(text: string): number {
   return text.split('\n').length - 1;
 }
 
-// A row with the wrong number of fields does not stop the file: it comes
-// back with values null. Only a file that cannot be split at all fails.
+/**
+ * Splits a CSV file into its header and rows. A row with the wrong number
+ * of fields does not stop the file: it comes back with values null. Only a
+ * file that cannot be split at all fails.
+ *
+ * @param text The whole file, already decoded.
+ */
 export function parseCsv(text: string): CsvResult {
   const firstLine = text.split('\n', 1)[0].trim();
   if (firstLine === '') {

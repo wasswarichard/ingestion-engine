@@ -1,25 +1,46 @@
+/**
+ * The checks of verify: each one is a statement that counts what breaks an
+ * invariant of the books (entries balance, every row has an outcome, the
+ * bank account agrees with the statement), and the comparison that shows a
+ * second load changes nothing.
+ */
 import { QueryTypes, type Sequelize } from 'sequelize';
 
+/** The outcome of one check, as printed in the report. */
 export interface CheckResult {
+  /** The invariant, as a sentence. */
   name: string;
   ok: boolean;
+  /**
+   * The numbers behind the result: totals when it passed, the count of
+   * violations when it failed.
+   */
   detail: string;
 }
 
-// One statement per check: the number of violations, and a line of numbers.
+/** One invariant and the statement that checks it. */
 interface Check {
   name: string;
+  /**
+   * Returns one row: `violations`, the number of cases that break the
+   * invariant, and `detail`, a line of numbers.
+   */
   sql: string;
 }
 
+/** The `to_char` format for an amount in a detail line. */
 const AMOUNT = `'FM999,999,999,990.00'`;
 
-// Live: not a reversal, and not reversed.
+/**
+ * Counts the live bookings of the invoice version `c`. Live: not a reversal,
+ * and not reversed.
+ */
 const LIVE_ENTRIES = `
   (SELECT count(*) FROM journal_entry e
    WHERE e.invoice_version_id = c.id AND e.reverses_id IS NULL
      AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id))`;
 
+/** The invariants of the books, in the order they are reported. */
 const CHECKS: Check[] = [
   {
     name: 'Every landed file has all of its rows',
@@ -250,7 +271,14 @@ const CHECKS: Check[] = [
   },
 ];
 
-// Run with the owner's connection: the checks look at the whole database.
+/**
+ * Checks every invariant of the books and reports each one. Run with the
+ * owner's connection: the checks look at the whole database, not at one
+ * tenant.
+ *
+ * @returns One result per check; a failed one states how many cases break
+ *   the invariant.
+ */
 export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
   for (const check of CHECKS) {
@@ -270,7 +298,12 @@ export async function runChecks(sequelize: Sequelize): Promise<CheckResult[]> {
   return results;
 }
 
-// What must be identical before and after a second run.
+/**
+ * Describes the state of the database as one line of text: the number of
+ * rows of every table, the journal's total debits and credits in cents, and
+ * the number of open holds. This is what must be identical before and after
+ * a second run.
+ */
 export async function snapshot(sequelize: Sequelize): Promise<string> {
   const tables = await sequelize.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
@@ -296,6 +329,10 @@ export async function snapshot(sequelize: Sequelize): Promise<string> {
   return parts.join(' ');
 }
 
+/**
+ * Turns two snapshots, taken before and after loading everything a second
+ * time, into the check that the second load changed nothing.
+ */
 export function compareSnapshots(before: string, after: string): CheckResult {
   const same = before === after;
   return {

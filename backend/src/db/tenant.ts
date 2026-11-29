@@ -1,3 +1,8 @@
+/**
+ * Entry points for working as one customer (tenant). Database layer: every
+ * read and write of a tenant's data goes through withTenant, so row-level
+ * security applies to it.
+ */
 import type { Sequelize, Transaction } from 'sequelize';
 import { QueryTypes } from 'sequelize';
 import {
@@ -5,9 +10,15 @@ import {
   TENANT_SETTING,
 } from '../../migrations/20261129102540-foundation.js';
 
-// Becomes the application role with the tenant set, so row-level security
-// applies. Both are LOCAL: they end with the transaction, so a pooled
-// connection cannot carry a tenant into the next request.
+/**
+ * Runs the work in one transaction that sees and writes only this tenant's
+ * rows. The transaction switches to the application role and sets the
+ * tenant, so row-level security applies. Both end with the transaction, so
+ * a pooled connection cannot carry a tenant into the next request.
+ *
+ * @param work Must pass the transaction it receives to every query.
+ * @returns What the work returns, once the transaction has committed.
+ */
 export async function withTenant<T>(
   sequelize: Sequelize,
   tenantId: string,
@@ -23,8 +34,14 @@ export async function withTenant<T>(
   });
 }
 
-// Runs as the owner: creating a customer is not something the application
-// role may do.
+/**
+ * Finds the customer with this slug, or creates it. Runs as the owner:
+ * creating a customer is not something the application role may do.
+ *
+ * @param name Used only when the tenant is created; an existing tenant
+ * keeps its name.
+ * @returns The tenant's id.
+ */
 export async function ensureTenant(
   sequelize: Sequelize,
   slug: string,

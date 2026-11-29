@@ -72,6 +72,98 @@ describe('the application over HTTP', () => {
     expect(response.status).toBe(404);
   });
 
+  describe('the API documentation', () => {
+    interface Operation {
+      summary?: string;
+      tags?: string[];
+      responses: Record<
+        string,
+        { content?: Record<string, { schema?: object }> }
+      >;
+    }
+    interface Document {
+      info: { title: string };
+      paths: Record<string, Record<string, Operation>>;
+      components: { schemas: Record<string, { properties: object }> };
+    }
+
+    async function document(): Promise<Document> {
+      await startApp(join(dir, 'missing'));
+      const response = await request(app.getHttpServer()).get('/api/docs-json');
+      expect(response.status).toBe(200);
+      return response.body as Document;
+    }
+
+    it('is served as an OpenAPI document', async () => {
+      const api = await document();
+
+      expect(api.info.title).toBe('Ingestion engine');
+      expect(Object.keys(api.paths)).toContain('/api/health');
+    });
+
+    // The rule in CLAUDE.md, enforced: a route cannot be added undocumented.
+    it('gives every route a tag, a summary and a typed answer', async () => {
+      const api = await document();
+
+      const undocumented: string[] = [];
+      for (const [path, methods] of Object.entries(api.paths)) {
+        for (const [method, operation] of Object.entries(methods)) {
+          const answers = Object.entries(operation.responses).filter(
+            ([status]) => status.startsWith('2'),
+          );
+          const typed =
+            answers.length > 0 &&
+            answers.every(
+              ([status, answer]) =>
+                status === '204' ||
+                Object.values(answer.content ?? {}).some(
+                  (content) => content.schema !== undefined,
+                ),
+            );
+          if (
+            (operation.summary ?? '') === '' ||
+            (operation.tags ?? []).length === 0 ||
+            !typed
+          ) {
+            undocumented.push(`${method.toUpperCase()} ${path}`);
+          }
+        }
+      }
+      expect(undocumented).toEqual([]);
+    });
+
+    it('describes every field of an answer', async () => {
+      const api = await document();
+
+      expect(api.components.schemas.HealthResponse.properties).toEqual({
+        status: {
+          type: 'string',
+          description: 'Always "ok": the process is running and answers.',
+          enum: ['ok'],
+        },
+        service: {
+          type: 'string',
+          description: 'The name of the service that answered.',
+          enum: ['ingestion-engine'],
+        },
+      });
+    });
+
+    it('is served as a page that loads nothing from another server', async () => {
+      await startApp(join(dir, 'missing'));
+
+      const page = await request(app.getHttpServer()).get('/api/docs');
+
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('swagger-ui');
+      const loaded = [...page.text.matchAll(/(?:src|href)="([^"]+)"/g)].map(
+        (match) => match[1],
+      );
+      expect(loaded.length).toBeGreaterThan(0);
+      expect(loaded.filter((url) => /^(https?:)?\/\//.test(url))).toEqual([]);
+    });
+  });
+
   it('serves the built UI from the same origin when it exists', async () => {
     writeFileSync(join(dir, 'index.html'), '<!doctype html><title>ui</title>');
     await startApp(dir);

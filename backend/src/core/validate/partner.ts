@@ -1,3 +1,10 @@
+/**
+ * Checks one row of the partner file (customers and suppliers), turns it
+ * into typed values, and points out partners listed under two numbers.
+ * Pure business rules of the Parse and validate stage: no NestJS, no
+ * database.
+ */
+
 import { parseDate, type IsoDate } from '../parse/date.js';
 import {
   finding,
@@ -7,9 +14,14 @@ import {
   type Validated,
 } from './issue.js';
 
+/** Whether a partner buys from us (customer) or sells to us (supplier). */
 export type PartnerType = 'customer' | 'supplier';
 
-// Validated, not corrected: a value that looks wrong is kept and reported.
+/**
+ * One row of the partner file. Validated, not corrected: a value that looks
+ * wrong is kept and reported. A field is null when the row leaves it blank;
+ * `createdOn` is also null when its date cannot be read.
+ */
 export interface PartnerRecord {
   partnerNo: string;
   name: string;
@@ -33,9 +45,16 @@ const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 const NO_VALUE = ['n/a', 'na', '-', 'none'];
 
-// The IBAN checksum (ISO 13616): move the first four characters to the end,
-// replace each letter by its position in the alphabet plus 9, and the
-// resulting number must leave a remainder of 1 when divided by 97.
+/**
+ * Tells whether a bank account number passes the IBAN checksum (ISO 13616):
+ * move the first four characters to the end, replace each letter by its
+ * position in the alphabet plus 9, and the resulting number must leave a
+ * remainder of 1 when divided by 97.
+ *
+ * @param iban Capital letters and digits only, without spaces.
+ * @example
+ * ibanChecksumHolds('GB82WEST12345698765432') // true
+ */
 export function ibanChecksumHolds(iban: string): boolean {
   const rearranged = iban.slice(4) + iban.slice(0, 4);
   let digits = '';
@@ -45,8 +64,15 @@ export function ibanChecksumHolds(iban: string): boolean {
   return BigInt(digits) % 97n === 1n;
 }
 
-// Rejected only when the row cannot be identified or used. An invoice can
-// be booked for a partner with a wrong VAT id, not for one thrown away.
+/**
+ * Checks one row of the partner file. Rejected only when the row cannot be
+ * identified or used. An invoice can be booked for a partner with a wrong
+ * VAT id, not for one thrown away.
+ *
+ * @param fields The row by the file's column names.
+ * @returns The partner with its findings, or a rejection:
+ *   'partner_no_invalid', 'name_missing' or 'partner_type_unknown'.
+ */
 export function validatePartner(
   fields: Record<string, unknown>,
 ): Validated<PartnerRecord> {
@@ -134,14 +160,23 @@ export function validatePartner(
   };
 }
 
+/** A sign that two partner numbers stand for the same company. */
 export interface DuplicateHint {
+  /** The partner the hint is about. */
   partnerNo: string;
+  /** The lowest partner number that carries the same value. */
   sameAs: string;
+  /** The field in which the two agree. */
   sharedField: 'vat_id' | 'iban';
 }
 
-// The same VAT id or bank account under two numbers. Never the same name:
-// this export has different companies that share one. Nothing is merged.
+/**
+ * Finds partners that appear under two numbers: the same VAT id or the same
+ * bank account. Never the same name: this export has different companies
+ * that share one. Nothing is merged.
+ *
+ * @returns At most one hint per partner, in order of partner number.
+ */
 export function findDuplicatePartners(
   partners: Pick<PartnerRecord, 'partnerNo' | 'vatId' | 'iban'>[],
 ): DuplicateHint[] {

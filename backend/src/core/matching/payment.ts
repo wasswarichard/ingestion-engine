@@ -1,3 +1,10 @@
+/**
+ * Decides what a bank transaction pays: named invoices, a bank fee, a
+ * partner's account, or nothing until the finance lead decides. These are
+ * the matching rules of docs/design.md section 6, used by the Match stage.
+ * Pure business rules: no NestJS, no database.
+ */
+
 import { cents, type Cents } from '../money.js';
 import type { InvoiceDirection } from '../validate/invoice.js';
 import type { PartnerType } from '../validate/partner.js';
@@ -6,31 +13,51 @@ import { referencedInvoices } from './reference.js';
 const BOOK_CURRENCY = 'EUR';
 const FEE_REFERENCES = ['Kontoführung'];
 
+/** A bank transaction, as far as matching needs it. */
 export interface PaymentToMatch {
-  // Above zero: received. Below zero: paid.
+  /** In cents of `currency`. Above zero: received. Below zero: paid. */
   amount: Cents;
   currency: string;
+  /** The statement's free text; null when it has none. */
   reference: string | null;
+  /** Null when the statement names no counterparty account. */
   counterpartyIban: string | null;
 }
 
-// What the finance lead has decided so far.
+/** What the finance lead has decided so far that matching depends on. */
 export interface MatchingAnswers {
-  // Whether payments in a foreign currency can be booked.
+  /** Whether payments in a foreign currency can be booked. */
   foreignCurrency: boolean;
-  // The partner a payment without an invoice number belongs to, if decided.
+  /**
+   * Whether the partner this payment was assigned to is a customer or a
+   * supplier. Null while a payment without an invoice number is unassigned.
+   */
   onAccount: PartnerType | null;
 }
 
+/** An invoice, as far as matching a payment to it needs. */
 export interface InvoiceToPay {
   direction: InvoiceDirection;
   currency: string;
-  // Its amount less what earlier payments covered, in its own currency.
+  /** Its amount less what earlier payments covered, in its own currency. */
   open: Cents;
-  // False while the invoice itself waits for a decision.
+  /** False while the invoice itself waits for a decision. */
   booked: boolean;
 }
 
+/**
+ * What a bank transaction turns out to be.
+ *
+ * - `match`: it pays the invoices in `allocations`, each with the cents that
+ *   go to it; `excess` is what was paid beyond the open amount. Both are
+ *   above or equal to zero, in the payment's currency. `ruleId` is the
+ *   matching rule: M-EXACT, M-NORM, M-SUM, M-PART or M-OVER.
+ * - `fee`: the bank's own charge.
+ * - `on_account`: not for an invoice; it goes to the partner's account as
+ *   it is.
+ * - `hold`: it waits. `reason` is a stable code; `detail` names the invoice
+ *   number or currency concerned.
+ */
 export type PaymentPlan =
   | {
       kind: 'match';
@@ -39,7 +66,6 @@ export type PaymentPlan =
       excess: Cents;
     }
   | { kind: 'fee' }
-  // Not for an invoice: it goes to the partner's account as it is.
   | { kind: 'on_account'; partnerType: PartnerType }
   | { kind: 'hold'; reason: string; detail: Record<string, string> };
 
@@ -50,8 +76,18 @@ function hold(
   return { kind: 'hold', reason, detail };
 }
 
-// Matched only by the invoice numbers named. A payment is never assigned to
-// the nearest invoice, and a lower payment is never treated as a discount.
+/**
+ * Decides what a bank transaction pays. It is matched only by the invoice
+ * numbers its reference names. A payment is never assigned to the nearest
+ * invoice, and a lower payment is never treated as a discount.
+ *
+ * @param invoiceByNo Looks an invoice up by its number; undefined when
+ *   there is no such invoice.
+ * @returns A match when every named invoice is known, fits the payment's
+ *   direction and currency, is booked and has something open, and, for
+ *   several invoices, the payment equals the sum of what is open. Otherwise
+ *   a fee, an on-account payment or a hold with its reason.
+ */
 export function planPayment(
   payment: PaymentToMatch,
   invoiceByNo: (invoiceNo: string) => InvoiceToPay | undefined,

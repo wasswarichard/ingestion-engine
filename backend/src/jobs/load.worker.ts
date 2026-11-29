@@ -1,3 +1,8 @@
+/**
+ * The worker of the load queue: takes loads from BullMQ, runs them through
+ * `processLoad` and logs what happened to each, with ids and counts only.
+ * Runs in the worker process, not in the application.
+ */
 import {
   Inject,
   Injectable,
@@ -24,8 +29,16 @@ function fields(job: LoggedJob) {
   };
 }
 
-// The error's name only: a message may quote a statement or a value. The
-// queue reports no job when it lost track of one.
+/**
+ * Builds the log fields for a failed attempt of a load: ids, the attempt
+ * number and the reason. The reason is the error's name only, because a
+ * message may quote a statement or a value.
+ *
+ * @param job `undefined` when the queue lost track of the job.
+ * @param attempts How often a load is tried in all.
+ * @returns The fields, with `willRetry` false for an unrecoverable error,
+ * after the last attempt and when there is no job.
+ */
 export function failureFields(
   job: LoggedJob | undefined,
   error: Error,
@@ -44,6 +57,10 @@ export function failureFields(
   };
 }
 
+/**
+ * Runs queued loads in the worker process and writes one log line for each
+ * start, finish, failed attempt and takeover.
+ */
 @Injectable()
 export class LoadWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(LoadWorker.name);
@@ -55,6 +72,10 @@ export class LoadWorker implements OnModuleInit, OnModuleDestroy {
     private readonly schema: SchemaGate,
   ) {}
 
+  /**
+   * Starts taking loads from the queue, once the database schema is the one
+   * this code expects (see D71).
+   */
   async onModuleInit(): Promise<void> {
     await this.schema.ready();
     const { config } = this;
@@ -90,7 +111,10 @@ export class LoadWorker implements OnModuleInit, OnModuleDestroy {
     this.worker = worker;
   }
 
-  // Waits for a running load to reach the end of its attempt.
+  /**
+   * Stops taking loads and waits for a running one to reach the end of its
+   * attempt.
+   */
   async onModuleDestroy(): Promise<void> {
     await this.worker?.close();
   }

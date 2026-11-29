@@ -1,11 +1,17 @@
+/**
+ * Turns an invoice into the lines of its journal entry, or says why it must
+ * wait. These are the invoice posting rules of docs/design.md section 5,
+ * used by the Post stage; the accounts are the customer's SKR04 chart.
+ * Pure business rules: no NestJS, no database.
+ */
+
 import { cents, convertToEur, type Cents, type RateE4 } from '../money.js';
 import type { IsoDate } from '../parse/date.js';
 import type { InvoiceDirection, InvoiceKind } from '../validate/invoice.js';
 
-// Accounts are the customer's SKR04 chart; docs/design.md section 5 lists
-// which rule books to which.
-
+/** The account for what customers owe us. */
 export const RECEIVABLES = '1200';
+/** The account for what we owe suppliers. */
 export const PAYABLES = '3300';
 const INPUT_VAT_19 = '1406';
 
@@ -41,44 +47,78 @@ const EU_COUNTRIES = [
 const HOME_COUNTRY = 'DE';
 const BOOK_CURRENCY = 'EUR';
 
+/** An invoice, as far as posting needs it. */
 export interface InvoiceToPost {
   direction: InvoiceDirection;
   kind: InvoiceKind;
+  /** A whole percentage, such as 19. */
   vatRate: number;
-  // In the invoice's currency; negative for a credit note.
+  /** In cents of the invoice's currency; negative for a credit note. */
   net: Cents;
+  /** In cents of the invoice's currency; negative for a credit note. */
   vat: Cents;
+  /** In cents of the invoice's currency; negative for a credit note. */
   gross: Cents;
   currency: string;
   invoiceDate: IsoDate;
   description: string | null;
+  /** Two-letter code; null when the partner has no country. */
   partnerCountry: string | null;
 }
 
+/** An exchange rate together with the day it is of. */
 export interface RateOfDay {
   rate: RateE4;
-  // The invoice date, or the last business day before it.
+  /** The day asked for, or the last day before it that has a rate. */
   rateDate: IsoDate;
 }
 
+/**
+ * What posting an invoice needs to know beyond the invoice: the account
+ * mappings, the exchange rates, the chart and the finance lead's answers.
+ */
 export interface PostingContext {
+  /**
+   * The expense account for a supplier invoice description; undefined while
+   * none is mapped.
+   */
   expenseAccountFor(description: string): string | undefined;
+  /** The rate of the day; undefined when there is none on or before it. */
   rateFor(currency: string, date: IsoDate): RateOfDay | undefined;
+  /** Whether the customer's chart has the account. */
   accountExists(account: string): boolean;
-  // How a gross that is a cent away from net plus VAT is booked: the
-  // finance lead's answer, or null while there is none.
+  /**
+   * How a gross that is a cent away from net plus VAT is booked: the
+   * finance lead's answer, or null while there is none.
+   */
   centTreatment: 'add_to_net' | null;
 }
 
+/** One line of the journal entry planned for an invoice. */
 export interface PlannedLine {
   account: string;
   side: 'debit' | 'credit';
-  // EUR cents, always above zero.
+  /** In EUR cents, without a sign: the side says which way. */
   cents: Cents;
+  /** True on the receivables or payables line, which payments settle. */
   openItem: boolean;
+  /**
+   * The amount in the invoice's currency, in cents without a sign, and the
+   * rate used. Null for an invoice in EUR.
+   */
   original: { currency: string; cents: Cents; rate: RateOfDay } | null;
 }
 
+/**
+ * What to do with an invoice.
+ *
+ * - `post`: book these lines. `ruleId` is the posting rule (OUT-19, OUT-07,
+ *   OUT-EU0, OUT-X0 or IN-19), with '+CENT' when gross is a cent away from
+ *   net plus VAT.
+ * - `hold`: it waits. `reason` is a stable code; `detail` names the VAT
+ *   rate, currency or account concerned.
+ * - `nothing`: an invoice of zero has no entry.
+ */
 export type PostingPlan =
   | { kind: 'post'; ruleId: string; lines: PlannedLine[] }
   | { kind: 'hold'; reason: string; detail: Record<string, string> }
@@ -137,9 +177,15 @@ function incomingRule(
   return { ruleId: 'IN-19', netAccount: account, vatAccount: INPUT_VAT_19 };
 }
 
-// Outgoing: debit receivables, credit revenue and VAT. Incoming: debit
-// expense and input VAT, credit payables. A credit note exchanges the
-// sides. A hold is returned wherever a booking would need a guess.
+/**
+ * Plans the journal entry of an invoice. Outgoing: debit receivables,
+ * credit revenue and VAT. Incoming: debit expense and input VAT, credit
+ * payables. A credit note exchanges the sides. A hold is returned wherever
+ * a booking would need a guess.
+ *
+ * @returns The lines in EUR, a hold with its reason, or nothing for an
+ *   invoice of zero.
+ */
 export function planInvoicePosting(
   invoice: InvoiceToPost,
   context: PostingContext,

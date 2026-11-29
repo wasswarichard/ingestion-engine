@@ -1,8 +1,19 @@
+/**
+ * Helper for migrations: makes a reference stay within one tenant. Schema
+ * layer; used by every migration that adds a reference between tenant
+ * tables.
+ */
 import type { MigrationContext } from '../types.js';
 
-// Row-level security checks the row that is written, not what it points to.
-// A foreign key over (tenant_id, column) makes the referenced row belong to
-// the same tenant.
+/**
+ * Makes the database refuse a row that points at another tenant's record.
+ * Row-level security checks the row that is written, not what it points to;
+ * a foreign key over (tenant_id, column) makes the referenced row belong to
+ * the same tenant. Adds the unique (tenant_id, id) the key needs to the
+ * referenced table when it is not there yet.
+ *
+ * @param column The column of `table` that holds the referenced row's id.
+ */
 export async function referenceWithinTenant(
   { queryInterface, transaction }: MigrationContext,
   table: string,

@@ -1,13 +1,25 @@
+/**
+ * The HTTP request log of the application. Sits in the logging layer and is
+ * mounted as Express middleware in `app.setup.ts`.
+ */
 import type { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
+/**
+ * Cuts the query string off a request address, because customer data may
+ * travel in it.
+ */
 export function pathWithoutQuery(url: string): string {
   const queryStart = url.indexOf('?');
   return queryStart === -1 ? url : url.slice(0, queryStart);
 }
 
-// One line per request once the response is sent. No query string, headers
-// or body: those are where customer data travels.
+/**
+ * Creates the Express middleware that logs one line per request once the
+ * response is sent: method, path, status and duration in milliseconds. No
+ * query string, headers or body: those are where customer data travels.
+ * A status from 500 is logged as an error, from 400 as a warning.
+ */
 export function requestLogger(logger: Logger) {
   return (request: Request, response: Response, next: NextFunction): void => {
     const startedAt = process.hrtime.bigint();

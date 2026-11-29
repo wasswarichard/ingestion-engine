@@ -1,11 +1,20 @@
+/**
+ * Helper for migrations: puts a table under tenant isolation. Schema layer;
+ * used by every migration after the foundation for the tables it creates.
+ */
 import type { MigrationContext } from '../types.js';
 import { APP_ROLE, TENANT_SETTING } from '../20261129102540-foundation.js';
 
 // NULL when none is set (see the foundation migration for the NULLIF).
 const CURRENT_TENANT = `NULLIF(current_setting('${TENANT_SETTING}', true), '')::uuid`;
 
-// Row-level security on; the application role may read, insert and update
-// but not delete.
+/**
+ * Limits a table to the tenant of the current transaction. Turns row-level
+ * security on with a policy on `tenant_id` for reading and writing, and
+ * lets the application role read, insert and update but not delete.
+ *
+ * @param table A table that has a `tenant_id` column.
+ */
 export async function isolateByTenant(
   { queryInterface, transaction }: MigrationContext,
   table: string,

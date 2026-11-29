@@ -544,3 +544,41 @@ will not be later.
   stable, because it depends on timers.
 - **Not covered:** Redis itself being unreachable while a load runs. The
   worker logs the error and BullMQ reconnects; no test stops Redis.
+
+### 23. Documentation in code, and Swagger (R3, 2026-11-29)
+
+- **I reversed my own rule.** In the morning I asked for fewer comments;
+  in the afternoon I asked for better documentation. The agent did not
+  pick one and ignore the other: it wrote one rule that keeps what the
+  first was about (nothing that restates the code) and adds what the
+  second is about (a reader must learn what a file, a function and a
+  number are for), and told me that this was its reading (D74).
+- **Four agents documented 89 files in parallel; a script, not trust,
+  showed they changed nothing else.** Each was given one set of
+  directories, the rule, and the order to change comments only. A script
+  compares every file with its committed version after removing comments
+  and whitespace: 94 files differ, code changed in 2, and those two are
+  the Swagger setup written by hand.
+- **Read, not only checked.** A script cannot tell whether a comment is
+  true. The agent read samples from each set against the code, checked
+  eight of the seventeen decision numbers the comments cite against the
+  decision log, and recalculated the three numeric examples in
+  `money.ts`. All held. That is a sample, not a proof: most of the new
+  comments were read by one agent only.
+- **The documenting agents corrected the main agent.** One comment said
+  the tenant lock belongs to a database session; the code takes a
+  transaction-level lock. One said a field holds "the partner" where it
+  holds the partner's type. One said a line's amount is "always above
+  zero", which nothing guarantees. All three were the main agent's own
+  earlier comments.
+- **Reading every file to describe it found things tests had not.** About
+  forty observations came back; the ones that matter are in `plan.md`
+  under F1. None was fixed here: this change is comments and Swagger, and
+  a fix found while documenting belongs in its own increment with its own
+  test.
+- **The usage limit stopped three of the four agents half way.** One had
+  written its files, two had only read. They were resumed, not restarted,
+  and the state on disk was checked first.
+- **The test for the rule was shown to fail.** With the response type
+  removed from the one route, the test named the route; then the file was
+  restored.

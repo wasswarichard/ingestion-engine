@@ -1,3 +1,7 @@
+/**
+ * Shared by the stages that check rows (parse, resolve, match): checking a
+ * landed row, and storing what was found about it as issues.
+ */
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import {
   finding,
@@ -6,7 +10,14 @@ import {
 } from '../core/validate/issue.js';
 import type { RawRecord } from '../db/models/index.js';
 
-// A row that could not be split into fields at landing cannot be checked.
+/**
+ * Checks one landed row with the rule for its kind of file. A row that could
+ * not be split into fields at landing cannot be checked and is refused as
+ * `wrong_number_of_fields`.
+ *
+ * @param validate - The check for this kind of row, given its values by
+ *   column name.
+ */
 export function validateRow<T>(
   row: RawRecord,
   validate: (fields: Record<string, unknown>) => Validated<T>,
@@ -21,8 +32,13 @@ export function validateRow<T>(
   return validate(row.fields);
 }
 
-// Returns how many were new. The unique key (row, code) decides, so checking
-// a row twice reports nothing twice.
+/**
+ * Stores what was found about one source row as issues. The unique key
+ * (row, code) decides, so checking a row twice reports nothing twice.
+ *
+ * @param rawRecordId - The source row the findings are about.
+ * @returns How many of the findings were new.
+ */
 export async function storeFindings(
   sequelize: Sequelize,
   tenantId: string,

@@ -1,3 +1,8 @@
+/**
+ * Verify: loads the whole export into a fresh database, checks that the
+ * books reconcile, then runs every stage a second time and checks that
+ * nothing changed (see D57).
+ */
 import { randomBytes } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { Sequelize } from 'sequelize-typescript';
@@ -21,14 +26,26 @@ import {
   type CheckResult,
 } from './checks.js';
 
+/** The result of verifying an export. */
 export interface VerifyReport {
+  /** What each stage did, per batch that was loaded. */
   batches: BatchResult[];
   checks: CheckResult[];
+  /** True when every check passed. */
   ok: boolean;
 }
 
-// Uses a database of its own, created for this run and dropped afterwards.
-// It never touches the application's database.
+/**
+ * Loads the export and checks the books. Uses a database of its own, created
+ * for this run and dropped afterwards, also when the run fails. It never
+ * touches the application's database.
+ *
+ * @param serverUrl - A connection to the database server that may create
+ *   and drop a database.
+ * @param exportDir - The folder that holds the export files.
+ * @returns The report. An export that cannot be loaded is reported as one
+ *   failed check, not thrown.
+ */
 export async function verifyExport(
   serverUrl: string,
   exportDir: string,
@@ -51,6 +68,10 @@ export async function verifyExport(
   }
 }
 
+/**
+ * Loads every batch in order, runs the checks, then runs every stage again and
+ * compares.
+ */
 async function verifyIn(
   sequelize: Sequelize,
   exportDir: string,

@@ -1,3 +1,8 @@
+/**
+ * Stage 3, resolve: every pending invoice row becomes a version of its
+ * invoice, a duplicate, or is rejected. A version is identified by its
+ * content, so the same row sent again in a later export is a duplicate.
+ */
 import type { Sequelize, Transaction } from 'sequelize';
 import { finding, type Finding } from '../core/validate/issue.js';
 import {
@@ -17,25 +22,29 @@ import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 3: every pending invoice row becomes a version, a duplicate, or is
-// rejected. Idempotent: rows with an outcome are not looked at again, and a
-// version is identified by its content.
-
+/** An invoice that is already loaded, with its versions. */
 interface KnownInvoice {
   id: string;
   partnerId: string;
-  // In replacement order; the last is current. Referred to by source row.
+  /** In replacement order; the last is current. Referred to by source row. */
   versions: KnownVersion[];
+  /** The id of the version each source row became. */
   versionIdByRow: Map<string, string>;
 }
 
+/**
+ * A row that passed its checks and waits to be placed among the versions of its
+ * invoice.
+ */
 interface Candidate {
   row: RawRecord;
   record: InvoiceRecord;
+  /** The content hash of the normalised record. */
   hash: string;
   findings: Finding[];
 }
 
+/** The invoices already loaded, by invoice number. */
 async function loadKnownInvoices(
   transaction: Transaction,
 ): Promise<Map<string, KnownInvoice>> {
@@ -68,6 +77,17 @@ async function loadKnownInvoices(
   return known;
 }
 
+/**
+ * Turns the landed invoice rows into invoices and their versions, in one
+ * transaction. A row is rejected when it cannot be read, names an unknown
+ * partner, names another partner than its invoice (see D48), or contradicts
+ * the current version without being a correction. A correction becomes a new
+ * version that replaces the current one (see D18).
+ *
+ * @returns `rows` looked at; `loaded` (new versions), `duplicates` and
+ *   `rejected` among them; `issues` stored; `invoices` seen for the first
+ *   time; and `corrections`: new versions that replace an earlier one.
+ */
 export async function loadInvoices(
   sequelize: Sequelize,
   tenantId: string,
@@ -121,8 +141,8 @@ export async function loadInvoices(
         transaction,
       });
 
-      // First pass: check each row and collect the usable ones by invoice
-      // number. They are placed together, because one may correct another.
+      // The rows of one invoice number are placed together, because one may
+      // correct another (see D46).
       const byInvoiceNo = new Map<string, Candidate[]>();
       for (const row of rows) {
         counts.rows += 1;

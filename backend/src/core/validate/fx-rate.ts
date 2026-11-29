@@ -1,16 +1,31 @@
+/**
+ * Checks one row of the exchange-rate file and turns it into typed values.
+ * A pure business rule of the Parse and validate stage: no NestJS, no
+ * database.
+ */
+
 import { parseRate, type RateE4 } from '../money.js';
 import { parseDate, type IsoDate } from '../parse/date.js';
 import { rejected, text, type Validated } from './issue.js';
 
+/** The exchange rate of one currency on one day. */
 export interface FxRateRecord {
   rateDate: IsoDate;
   currency: string;
+  /** Units of the currency per 1 EUR, in ten-thousandths. */
   rate: RateE4;
 }
 
 const CURRENCY = /^[A-Z]{3}$/;
 
-// Rejected if unreadable: a guessed rate would convert a whole day wrongly.
+/**
+ * Checks one row of the exchange-rate file. Rejected if unreadable: a
+ * guessed rate would convert a whole day wrongly.
+ *
+ * @param fields The row by column name: `date`, `currency`, `rate`.
+ * @returns The rate, or a rejection: 'date_invalid', 'currency_invalid' or
+ *   'rate_invalid'.
+ */
 export function validateFxRate(
   fields: Record<string, unknown>,
 ): Validated<FxRateRecord> {

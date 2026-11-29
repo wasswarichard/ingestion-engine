@@ -1,3 +1,9 @@
+/**
+ * Applies a decision of the finance lead: stores the answer, then runs the
+ * pipeline's own post, match and decide steps to book what it unlocks, all
+ * in one transaction (see D23). There is no second way a booking comes into
+ * existence. Also gives the preview of a decision.
+ */
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 import { validateChoice, type Choice } from '../core/decisions/kinds.js';
 import {
@@ -18,10 +24,12 @@ import {
   type EntryToReverse,
 } from '../pipeline/post.js';
 
-// Applying a decision: store the answer, then let the pipeline's own Post
-// and Match steps book what it unlocks, all in one transaction. There is no
-// second way a booking comes into existence.
-
+/**
+ * An answer to a decision that cannot be applied. `code` says why:
+ * `not_found` (no such decision), `invalid_choice` (the answer does not fit
+ * the kind of decision, the chart or the partners) or `same_answer` (it is
+ * already the current answer). The message can be shown to the finance lead.
+ */
 export class DecisionError extends Error {
   constructor(
     readonly code: 'not_found' | 'invalid_choice' | 'same_answer',
@@ -32,23 +40,41 @@ export class DecisionError extends Error {
   }
 }
 
+/** The balance of one account before and after a decision. */
 export interface AccountChange {
+  /** The account's number in the customer's chart. */
   account: string;
   name: string;
-  // Debits minus credits, in EUR cents.
+  /** Debits minus credits, in EUR cents. */
   before: number;
+  /** Debits minus credits, in EUR cents. */
   after: number;
 }
 
-// What a decision does to the books.
+/** What a decision does to the books. */
 export interface DecisionEffect {
+  /**
+   * Invoices booked because of the answer, including those booked again after a
+   * reversal.
+   */
   invoicesBooked: number;
+  /** Invoice bookings made under the previous answer and cancelled. */
   invoicesReversed: number;
+  /**
+   * Payments booked against invoices or on a partner's account, including those
+   * booked again. Bank fees are not counted.
+   */
   paymentsBooked: number;
+  /** Payment bookings made under the previous answer and cancelled. */
   paymentsReversed: number;
+  /** The accounts whose balance changed, by account number. */
   accounts: AccountChange[];
 }
 
+/**
+ * The balance of every account of the chart, debits minus credits in EUR cents,
+ * by account number.
+ */
 async function balances(
   sequelize: Sequelize,
   transaction: Transaction,
@@ -72,8 +98,13 @@ async function balances(
   );
 }
 
-// Reverses every booking that still stands and fits the condition, so that
-// it is booked again under the new answer. `e` is the entry.
+/**
+ * Reverses every booking that still stands and fits the condition, so that
+ * it is booked again under the new answer.
+ *
+ * @param condition - SQL about the entry, which has the alias `e`.
+ * @returns The entries that were reversed.
+ */
 async function reverseLive(
   sequelize: Sequelize,
   tenantId: string,
@@ -97,32 +128,43 @@ async function reverseLive(
   return entries;
 }
 
+/** The bookings of supplier invoices with one description. */
 const INVOICES_DESCRIBED = `EXISTS (
   SELECT 1 FROM invoice_current c JOIN invoice i ON i.id = c.invoice_id
   WHERE c.id = e.invoice_version_id AND i.direction = 'incoming'
     AND c.description = $1)`;
 
-// Zero-rated invoices are booked by the partner's country.
+/**
+ * The zero-rated bookings of one partner's invoices: those are booked by the
+ * partner's country.
+ */
 const ZERO_RATED_OF_PARTNER = `e.rule_id IN ('OUT-EU0', 'OUT-X0') AND EXISTS (
   SELECT 1 FROM invoice_current c
   JOIN invoice i ON i.id = c.invoice_id
   JOIN partner p ON p.id = i.partner_id
   WHERE c.id = e.invoice_version_id AND p.partner_no = $1)`;
 
+/** The bookings of one bank transaction. */
 const PAYMENT_OF = `EXISTS (
   SELECT 1 FROM bank_transaction t
   WHERE t.id = e.bank_transaction_id AND t.tx_id = $1)`;
 
-// In a foreign-currency payment, the one line that states no original
-// amount is the exchange-rate difference.
+/**
+ * The foreign-currency payments whose exchange-rate difference is on one
+ * account. In such a payment, the one line that states no original amount
+ * is the difference.
+ */
 const WITH_DIFFERENCE_ON = `e.rule_id LIKE '%+FX' AND EXISTS (
   SELECT 1 FROM journal_line l
   WHERE l.entry_id = e.id AND l.account_id = $1
     AND l.original_currency IS NULL)`;
 
-// A changed account for exchange-rate differences: each payment that has
-// one is reversed and booked again, the same but for that account. The
-// matching is not repeated, so what a payment paid stays as it was.
+/**
+ * A changed account for exchange-rate differences: each payment that has
+ * one is reversed and booked again, the same but for that account. The
+ * matching is not repeated, so what a payment paid stays as it was (see
+ * D67). Returns how many payments were moved.
+ */
 async function moveDifferences(
   sequelize: Sequelize,
   tenantId: string,
@@ -187,8 +229,11 @@ async function moveDifferences(
   return entries.length;
 }
 
-// The others of the group point to the one that is kept; with no merge,
-// none points anywhere.
+/**
+ * Records which partner stands for a group listed twice. The others of the
+ * group point to the one that is kept; with no merge (`keep` is null), none
+ * points anywhere.
+ */
 async function mergePartners(
   sequelize: Sequelize,
   partnerNos: string[],
@@ -204,6 +249,10 @@ async function mergePartners(
   );
 }
 
+/**
+ * Stores the decided expense account for the decision's description, replacing
+ * an earlier mapping.
+ */
 async function storeMapping(
   tenantId: string,
   decision: Decision,
@@ -234,6 +283,10 @@ async function storeMapping(
   }
 }
 
+/**
+ * Applies a decision within the given transaction; `decide` commits it and
+ * `previewDecision` rolls it back.
+ */
 async function applyIn(
   sequelize: Sequelize,
   tenantId: string,
@@ -372,7 +425,20 @@ async function applyIn(
   };
 }
 
-// Applies a decision and returns what it did to the books.
+/**
+ * Applies the finance lead's answer to a decision and books what it
+ * unlocks, in one transaction. The decision is locked first, so the same
+ * answer sent twice at the same moment books once. An answer that replaces
+ * an earlier one is stored beside it; the bookings made under the old answer
+ * are reversed and made again under the new one (see D64).
+ *
+ * @param answer - The answer as it arrived; it is checked against the kind
+ *   of decision, the chart and the partners.
+ * @param decidedBy - Who gave the answer; stored with it.
+ * @returns What the decision did to the books.
+ * @throws DecisionError when the decision does not exist, the answer cannot
+ *   be used, or it is already the current answer. Nothing is stored then.
+ */
 export function decide(
   sequelize: Sequelize,
   tenantId: string,
@@ -385,11 +451,18 @@ export function decide(
   );
 }
 
+/** Thrown by the preview to make its transaction roll back. */
 class RollBack extends Error {}
 
-// What a decision would do, without doing it: the decision is applied by
-// the same code and the transaction is then rolled back. A preview can
-// therefore not differ from the real effect.
+/**
+ * Shows what an answer to a decision would do to the books, without doing
+ * it: the decision is applied by the same code and the transaction is then
+ * rolled back. A preview can therefore not differ from the real effect (see
+ * D63).
+ *
+ * @param answer - The answer as it arrived; checked as in `decide`.
+ * @throws DecisionError as `decide` does.
+ */
 export async function previewDecision(
   sequelize: Sequelize,
   tenantId: string,

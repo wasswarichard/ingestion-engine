@@ -1,9 +1,12 @@
+/**
+ * Adds the master data (partner, account, fx_rate) and issue, the findings
+ * about rows. Every row points to the source row it came from. Enforced by
+ * the database: one partner per number, one account per number, one rate
+ * per day and currency, a rate above zero, one finding of a kind per row.
+ */
 import { DataTypes, literal } from 'sequelize';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// Master data (partner, account, fx_rate) and issue, the findings about
-// rows. Every row points to the source row it came from.
 
 const TABLES = ['partner', 'account', 'fx_rate', 'issue'];
 
@@ -101,7 +104,7 @@ async function up(context: MigrationContext) {
       tenant_id: tenantId,
       rate_date: { type: DataTypes.DATEONLY, allowNull: false },
       currency: { type: DataTypes.TEXT, allowNull: false },
-      // Units per 1 EUR in ten-thousandths: 1.0889 is 10889.
+      // Units per 1 EUR in ten-thousandths: 1.2345 is 12345.
       rate_e4: { type: DataTypes.INTEGER, allowNull: false },
       raw_record_id: rawRecordId,
       created_at: createdAt,
@@ -150,6 +153,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   }
 }
 
+/** The master-data migration: partner, account, fx_rate and issue. */
 export const migration: Migration = {
   name: '20261129111405-master-data',
   up,

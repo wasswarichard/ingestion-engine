@@ -1,3 +1,9 @@
+/**
+ * Stage 2, parse: every pending row of the chart of accounts, the partner
+ * file and the exchange-rate file gets an outcome (loaded, duplicate or
+ * rejected), and findings are stored as issues. The bank statement is loaded
+ * by the same `loadKind` in the match stage.
+ */
 import type { Sequelize, Transaction } from 'sequelize';
 import type { SourceFileKind } from '../core/files/export-files.js';
 import {
@@ -26,15 +32,24 @@ import { withTenant } from '../db/tenant.js';
 import { storeFindings, validateRow } from './findings.js';
 import type { StageCounts } from './stage.js';
 
-// Stage 2: every pending row of the chart, the partner file and the rate
-// file gets an outcome; findings are stored as issues. Idempotent: rows
-// with an outcome are not looked at again.
-
+/**
+ * How one kind of file is loaded: how a row is checked, what makes two rows
+ * the same record, and where a record is stored.
+ */
 export interface Loader<T> {
+  /** The kind of file whose rows this loader takes. */
   kind: SourceFileKind;
+  /**
+   * Checks the values of one row and returns the typed record or the reason it
+   * is refused.
+   */
   validate(fields: Record<string, unknown>): Validated<T>;
-  // Two rows with the same key are the same account, partner or rate.
+  /**
+   * Two rows with the same key are the same account, partner, rate or bank
+   * transaction.
+   */
   keyOf(value: T): string;
+  /** The records already stored, by key. */
   existing(transaction: Transaction): Promise<Map<string, Known>>;
   insert(
     value: T,
@@ -44,22 +59,38 @@ export interface Loader<T> {
   ): Promise<unknown>;
 }
 
-// Content as text, to tell a repeat from a contradiction.
+/**
+ * A record that is already stored, as far as a later row with the same key
+ * needs it.
+ */
 export interface Known {
+  /** The source row the record was loaded from. */
   rawRecordId: string;
+  /**
+   * The record as text (see `contentOf`), to tell a repeat from a
+   * contradiction.
+   */
   content: string;
 }
 
+/** What happened to the pending rows of one kind of file. */
 export interface LoadCounts {
+  /** Rows that had no outcome yet and were looked at. */
   rows: number;
+  /** Rows stored as a new record. */
   loaded: number;
+  /** Rows that repeat a stored record exactly. */
   duplicates: number;
+  /** Rows that cannot be used, or that contradict a stored record. */
   rejected: number;
+  /** Findings stored for the first time. */
   issues: number;
 }
 
-// Each record type lists its fields in a fixed order, so equal records
-// give equal text.
+/**
+ * Turns a record into text for comparison. Each record type lists its
+ * fields in a fixed order, so equal records give equal text.
+ */
 export function contentOf(value: object): string {
   return JSON.stringify(value);
 }
@@ -152,6 +183,15 @@ const partnerLoader: Loader<PartnerRecord> = {
     Partner.create({ ...partner, tenantId, rawRecordId }, { transaction }),
 };
 
+/**
+ * Gives every pending row of one kind of file its outcome. Files are taken
+ * in the order they landed and rows in line order; a row that already has an
+ * outcome is not looked at again. A row with a new key is loaded; one that
+ * repeats a stored record is a duplicate; one with the same key and
+ * different content is rejected and the first stays (see D42).
+ *
+ * @param transaction - The stage's transaction; the caller commits it.
+ */
 export async function loadKind<T extends object>(
   sequelize: Sequelize,
   loader: Loader<T>,
@@ -232,7 +272,10 @@ export async function loadKind<T extends object>(
   return counts;
 }
 
-// Reported on the later partner. Nothing is merged.
+/**
+ * Stores a warning on the later of two partners that look like the same one.
+ * Nothing is merged.
+ */
 async function reportDuplicatePartners(
   sequelize: Sequelize,
   tenantId: string,
@@ -260,8 +303,15 @@ async function reportDuplicatePartners(
   return added;
 }
 
-// One transaction: the master data of a batch is there completely or not
-// at all.
+/**
+ * Loads the chart of accounts, the partners and the exchange rates from the
+ * landed rows. One transaction: the master data of a batch is there
+ * completely or not at all.
+ *
+ * @returns `rows`, `loaded`, `duplicates` and `rejected` over the three
+ *   files together; `issues` including the warnings about partners that look
+ *   like duplicates; and `accounts`, `partners` and `rates` newly loaded.
+ */
 export async function loadMasterData(
   sequelize: Sequelize,
   tenantId: string,

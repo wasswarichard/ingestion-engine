@@ -1,8 +1,19 @@
+/**
+ * The `load <batch>` command: queues the load of one export batch from the
+ * command line. Sits in the jobs layer, on the queueing side; the worker
+ * process does the loading.
+ */
 import type { Sequelize } from 'sequelize';
 import { ensureTenant } from '../db/tenant.js';
 import type { LoadsService } from './loads.service.js';
 
-// The one customer of this installation, until the interface has sign-in.
+/**
+ * Names the one customer of this installation, until the interface has
+ * sign-in.
+ *
+ * @returns The tenant's slug and display name, from `TENANT_SLUG` and
+ * `TENANT_NAME` or their defaults.
+ */
 export function tenantFrom(env: NodeJS.ProcessEnv): {
   slug: string;
   name: string;
@@ -13,8 +24,16 @@ export function tenantFrom(env: NodeJS.ProcessEnv): {
   };
 }
 
-// `node dist/src/main load <batch>`: queues a load and returns the exit
-// code. The worker does the loading.
+/**
+ * Queues the load of one export batch for the installation's customer, as
+ * `node dist/src/main load <batch>` does. The worker does the loading.
+ *
+ * @param batch The batch name from the command line: `base` or
+ * `delta-YYYY-MM-DD`. `undefined` when none was given.
+ * @param print Receives each line meant for the person at the terminal.
+ * @returns The exit code: 0 when the load is queued or was already queued or
+ * running, 1 when the batch name is missing or not a batch name.
+ */
 export async function queueLoad(
   sequelize: Sequelize,
   loads: LoadsService,

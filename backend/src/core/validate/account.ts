@@ -1,8 +1,17 @@
+/**
+ * Checks one row of the chart of accounts and turns it into typed values.
+ * A pure business rule of the Parse and validate stage: no NestJS, no
+ * database.
+ */
+
 import { rejected, text, type Validated } from './issue.js';
 
+/** The four kinds of account in the chart. */
 export type AccountType = 'asset' | 'liability' | 'revenue' | 'expense';
 
+/** One account of the customer's chart of accounts. */
 export interface AccountRecord {
+  /** Four digits. */
   number: string;
   name: string;
   type: AccountType;
@@ -11,7 +20,14 @@ export interface AccountRecord {
 const ACCOUNT_NUMBER = /^\d{4}$/;
 const TYPES: string[] = ['asset', 'liability', 'revenue', 'expense'];
 
-// Rejected if unreadable: no booking may land on an account nobody can name.
+/**
+ * Checks one row of the chart of accounts. Rejected if unreadable: no
+ * booking may land on an account nobody can name.
+ *
+ * @param fields The row by column name: `account`, `name`, `type`.
+ * @returns The account, or a rejection: 'account_number_invalid' (not four
+ *   digits), 'name_missing' or 'account_type_unknown'.
+ */
 export function validateAccount(
   fields: Record<string, unknown>,
 ): Validated<AccountRecord> {

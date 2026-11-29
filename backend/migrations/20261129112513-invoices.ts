@@ -1,11 +1,14 @@
+/**
+ * Adds invoice (number, direction, partner), invoice_version (what an
+ * export said about it) and the view invoice_current, which gives the valid
+ * versions. Enforced by the database: a version cannot be changed, the same
+ * content is stored once per invoice, and a version is replaced at most
+ * once, so exactly one version of an invoice is current.
+ */
 import { DataTypes, literal } from 'sequelize';
 import { APP_ROLE } from './20261129102540-foundation.js';
 import { isolateByTenant } from './support/tenant-isolation.js';
 import type { Migration, MigrationContext } from './types.js';
-
-// invoice (number, direction, partner) and invoice_version (what an export
-// said about it). A version is never changed; a correction is a new version
-// naming the one it replaces. The view invoice_current gives the valid ones.
 
 const TABLES = ['invoice', 'invoice_version'];
 
@@ -167,6 +170,7 @@ async function down({ queryInterface, transaction }: MigrationContext) {
   await queryInterface.dropTable('invoice', { transaction });
 }
 
+/** The invoices migration: invoice, invoice_version and invoice_current. */
 export const migration: Migration = {
   name: '20261129112513-invoices',
   up,
