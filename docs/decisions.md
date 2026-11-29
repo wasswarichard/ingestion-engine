@@ -24,9 +24,8 @@ TypeScript, Node.js, React and PostgreSQL.
 ## D02 — NestJS on the server (2026-11-29)
 
 - **Reason:** neither the brief nor the job description names a framework.
-  NestJS is the one I know best, so I can defend it line by line; its
-  modules give each concern (imports, books, decisions, reports) a
-  visible boundary.
+  NestJS gives each concern (imports, books, decisions, reports) a
+  visible boundary, and I can defend it line by line.
 - **Rejected:** Fastify alone. Less framework to explain, but the
   structure would have to be invented.
 - **Limit set:** decorators only where the framework needs them. Every
