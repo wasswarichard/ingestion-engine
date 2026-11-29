@@ -321,8 +321,9 @@ The books:
       write row by row and take about 5 seconds each on the real export.
       Measure where the time goes, batch the writes, and record before and
       after; `EXPLAIN` for the report queries with the indexes they use.
-- [ ] B10 Reports: trial balance, open items with ageing, quality summary,
-      lineage query; `docs/results.md` generated from the database.
+- [x] B10 Reports: trial balance, open items with ageing, quality summary,
+      lineage query; `docs/results.md` generated from the database. A
+      merged partner is shown as the one kept (the open point of F1).
 
 What the finance lead sees:
 

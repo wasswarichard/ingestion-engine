@@ -640,3 +640,29 @@ will not be later.
   statement count no longer grows with the rows, which a test shows; the
   memory a stage needs still does, since a whole file is decided before
   it is written.
+
+### 26. Reports and the results file (B10, 2026-11-29)
+
+- **Hand-calculated first.** The test export of the reports has three
+  invoices and one payment; every expected number (seven account
+  balances, the totals, three open items with their days overdue, twelve
+  journal lines) was worked out before the tests ran. All 24 passed on the
+  first run. The agent then checked the real results the same way where
+  it could: the five age groups add up to the balance of account 1200 to
+  the cent.
+- **A choice about customer data, made by the agent and stated.** The
+  results file could have listed the largest debtors or traced one real
+  invoice as an example. It lists neither: the repository is public
+  (D82). I can overrule this for the walkthrough, where the data is on my
+  machine anyway.
+- **An order that only looked stable.** The lines of an account were
+  first ordered by the time of booking. Since the stages write a whole
+  stage at once, every booking of a stage has the same time, and the
+  order would have depended on random ids. Caught while writing the test
+  expectation, before it could fail one run in several; the order is now
+  by date and then by invoice or transaction number.
+- **A sentence the agent had to take back.** The first draft of the
+  results file said the path of a number "is shown by the interface",
+  which does not exist yet. Reworded to what is true today.
+- **Not built here:** the interface and the API for these reports (A1,
+  U2); they call the same functions.
