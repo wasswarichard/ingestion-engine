@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { requestLogger } from './logging/request-logger.js';
 
 export const API_PREFIX = 'api';
 
@@ -15,6 +17,8 @@ export function configureApp(
   app: NestExpressApplication,
   frontendDistDir: string,
 ): void {
+  // First, so that every request is logged: API, UI files and unknown paths.
+  app.use(requestLogger(new Logger('Http')));
   app.setGlobalPrefix(API_PREFIX);
   if (existsSync(frontendDistDir)) {
     app.useStaticAssets(frontendDistDir);

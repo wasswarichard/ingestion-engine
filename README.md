@@ -23,7 +23,7 @@ merged; this section is updated with each one.
 | Frontend (React) with a status screen in three states, tests, coverage gate | done |
 | One command: `docker compose up --build` | done |
 | Database connection, migration runner, first migration, tenant isolation | done |
-| Logging | planned (L1) |
+| Logging: JSON lines, one per request, start-up and migrations | done |
 | Landing, parsing, validation, invoice versions | planned (B2 to B5) |
 | Journal, posting rules, bank matching, decisions | planned (B6 to B8) |
 | Resumable runs, reports, results | planned (B9, B10) |
@@ -82,6 +82,28 @@ npm run dev --prefix frontend          # UI on http://localhost:5173
 
 The UI always calls `/api` on its own origin; in development Vite forwards
 that to the backend.
+
+## Logs
+
+The application writes one JSON object per line to standard output:
+
+```bash
+docker compose logs -f app
+```
+
+Each line has `level`, `timestamp`, `context` (the part of the system),
+`message`, and the fields of that event: for a request `method`, `path`,
+`status` and `durationMs`. `LOG_LEVEL` sets the least severe level that is
+written (`verbose`, `debug`, `log`, `warn`, `error`; default `log`), for
+example `LOG_LEVEL=warn docker compose up`. In development the lines are
+readable text; `LOG_FORMAT=json` or `text` overrides the choice.
+
+A log line carries ids and counts, never the content of an export row.
+Statements sent to the database are not logged, a request's query string,
+headers and body are not logged, and a fixed list of field names (names,
+e-mail addresses, account numbers, references, raw rows, statement
+parameters) is masked even if an object containing them is logged by
+mistake.
 
 ## How it is laid out
 

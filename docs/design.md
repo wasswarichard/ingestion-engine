@@ -238,6 +238,21 @@ rather than to the nearest rule.
 - **What the customer sees.** That it failed, where, why, that nothing is
   half-booked, and one button: try again.
 
+### Logging
+
+One JSON line per event on standard output, written through NestJS's
+logger: start-up, the migrations applied, every HTTP request (method, path
+without query string, status, duration), and from the pipeline increments
+on, every run and stage (start, finish with counts, failure with the
+reason). The log is for the people who operate the system; the finance
+lead reads run status in the interface, from the same tables.
+
+Because the log leaves the database's access rules behind, it follows a
+stricter one: ids and counts only. Three things enforce it: statements to
+the database are not logged; requests are logged without query, headers or
+body; and the logger masks a fixed list of field names wherever they occur
+in a logged object.
+
 ## 8. Who may read what
 
 - The data is in a local database and in the mounted folder; nothing else

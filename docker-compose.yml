@@ -33,6 +33,8 @@ services:
     environment:
       DATABASE_URL: postgres://ingestion:ingestion@db:5432/ingestion
       EXPORT_DIR: /app/export
+      # Least severe level that is written: verbose, debug, log, warn, error.
+      LOG_LEVEL: ${LOG_LEVEL:-log}
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
     volumes:

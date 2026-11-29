@@ -356,3 +356,24 @@ real migrations, and drops the database at the end.
 - **Rejected:** an in-memory substitute or mocks (they would test nothing
   that matters here); one shared database cleaned between tests (order
   dependent, and impossible without delete rights).
+
+## D31 — Logs are JSON lines that carry ids and counts, never row content (2026-11-29)
+
+NestJS's own logger, configured once: JSON in the container, readable text
+in development, level from `LOG_LEVEL`. Every request, the start-up, the
+applied migrations, and later every run and stage write a line.
+
+- **Reason:** a failed import is investigated from its log, so the log must
+  say what ran, on what, and how it ended. But a log is copied to places
+  the database's access rules do not reach, so it must not hold what those
+  rules protect.
+- **Three layers, because one would be a promise:** statements to the
+  database are not logged at all; requests are logged without query string,
+  headers or body; and the logger masks a list of field names (names,
+  e-mail addresses, account numbers, references, raw rows, statement
+  parameters) in any object it is given. A test logs a whole row on purpose
+  and checks that none of its values reaches the output.
+- **Rejected:** a logging library (pino, winston): the framework's logger
+  already writes JSON, takes structured fields and masks keys, so a
+  dependency would add nothing I need. Logging SQL in development: the
+  habit ends up in a shared log sooner or later.
