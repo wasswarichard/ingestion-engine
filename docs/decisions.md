@@ -1696,3 +1696,20 @@ every other increment done and the rehearsal passed, it is built:
 - **Rejected:** driving the real export. Its values would then be in the
   test's assertions, and the customer's data stays out of the repository.
 
+## D102 — The customer document is shortened to two pages; D17 holds for what it promises (2026-11-29)
+
+The brief asks for one to two pages. The document as written before the
+build had 1,177 words and printed on three pages (A4, 11 point). It now
+has 853 and prints on two.
+
+- **How:** by cutting what was said twice and by saying things in fewer
+  words. One paragraph of background, three questions whose answers the
+  press release already gives, and the step for the second export (now
+  one sentence in the press release) were removed or folded in.
+- **Not changed:** what the document promises. D17 said the document is
+  not edited to match the build, and that still holds: the five promises
+  the build does not keep as written (README, "Left out") are all still
+  in it, worded as before.
+- **Rejected:** leaving it at three pages. It was the one hand-in that did
+  not meet the brief's own measure.
+
