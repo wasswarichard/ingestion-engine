@@ -344,7 +344,7 @@ What the finance lead sees:
       on the size, "x to y of N", labelled controls, fewer page numbers
       on a phone) for an account's lines and the open items.
 - [x] U3 Decision queue: evidence, proposal, preview of the effect, apply,
-      the changed totals. With it: `@mantine/modals` for the preview
+      the changed totals. With it: Mantine's own `Modal` for the preview
       before an answer is given, `@mantine/notifications` for what an
       answer did.
 
@@ -356,7 +356,8 @@ Finish:
 - [x] Q1 Stryker on `src/core/`; survivors killed or named; coverage
       report.
 - [ ] Q2 One end-to-end smoke test in a browser (first to be cut).
-- [ ] Z1 Documents: design final (including what changes as customer and
+      **Cut on 2026-11-29**, see "Left out".
+- [x] Z1 Documents: design final (including what changes as customer and
       data grow), decision log read through, agent log with scrubbed
       transcripts, results regenerated, "Left out".
 - [ ] Z2 Rehearsal: fresh clone in a new directory, the one command, every
@@ -424,12 +425,12 @@ run being visible and resumable, the one command, the six documents.
 | Core experience | Where it shows | State |
 | --- | --- | --- |
 | TypeScript, Node.js, React, PostgreSQL | the whole stack | done |
-| Relational modelling, SQL, indexes, transactions, reviewed migrations | eight hand-written migrations; constraints, triggers, row-level security; one transaction per stage | done; query optimisation in P1 |
-| Application services and APIs: permissions, validation, concurrent requests | A1 | planned |
-| Imports and background jobs: queues, safe retries, recovery from partial failures | idempotent stages and resume are done; the queue is B9 | queue planned |
-| Production debugging, monitoring, performance | structured logs are done; readiness in A1; P1 | partly done |
-| Automated tests against real databases and other service dependencies | every database test runs on real PostgreSQL; Redis from B9 | done for PostgreSQL |
-| Practical use of AI in software: checking outputs, controlling access to customer data | today only described in the design; see O6 | open decision |
+| Relational modelling, SQL, indexes, transactions, reviewed migrations | hand-written migrations; constraints, triggers, row-level security; one transaction per stage; batched writes | done |
+| Application services and APIs: permissions, validation, concurrent requests | two roles enforced in the API, input checked at its edge, one error shape; a decision row is locked so the same answer sent twice books once | done |
+| Imports and background jobs: queues, safe retries, recovery from partial failures | idempotent stages and resume; loads on a queue with retries, takeover after a crash, one load per tenant | done |
+| Production debugging, monitoring, performance | structured logs, liveness and readiness; the first load measured and brought from 19.0 to 2.7 seconds | done; monitoring itself is left out |
+| Automated tests against real databases and other service dependencies | 442 tests on real PostgreSQL and Redis | done |
+| Practical use of AI in software: checking outputs, controlling access to customer data | no model at runtime, by decision; described in the design, section 9; how the coding agent was kept from the customer data is D09 and the transcript | described, not built |
 | Daily use of AI coding agents, with responsibility for review and verification | `CLAUDE.md`, `plan.md`, `docs/agent-log.md`, one reviewed pull request per increment | done |
 
 ## Open decisions (mine to make; defaults apply until I say otherwise)
@@ -456,12 +457,20 @@ run being visible and resumable, the one command, the six documents.
   customer data is committed), but the brief and this solution are then
   readable by anyone; making it private is one setting.
 
-## Left out (filled as we go)
+## Left out (final, 2026-11-29)
 
+The reasons, and where the build differs from the customer document, are
+in the README under "Left out".
 
+- Q2, the browser smoke test: cut, first on the cut line. Nothing else on
+  the cut line was cut.
 - Real authentication and user management.
-- A model at runtime.
+- A model at runtime (O6 stayed at its default: no).
+- An export for the tax advisor's software.
+- New accounts in the customer's chart.
+- Other source systems.
+- Deployment beyond one machine.
 
 ## Later
 
-- Nothing yet.
+- What comes after this version is in `docs/design.md`, section 12.

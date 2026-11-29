@@ -40,8 +40,14 @@ export function splitBankJson(text: string): BankSplitResult {
   let document: unknown;
   try {
     document = JSON.parse(text);
-  } catch (error) {
-    return { ok: false, reason: 'not_json', detail: (error as Error).message };
+  } catch {
+    // The parser's own message quotes the text around the error, and that
+    // text is the customer's. A fixed sentence says enough.
+    return {
+      ok: false,
+      reason: 'not_json',
+      detail: 'it is not valid JSON',
+    };
   }
   if (!hasTransactionObjects(document)) {
     return {

@@ -1,9 +1,10 @@
 # Design document
 
-**First version, 2026-11-29, written before the pipeline.** It says how the
-system works and why it is shaped that way. It is finished in the last
-increment, where each section gains a line "as built" wherever the build
-differs. Sources: the task in `requirements/`, what the data says in
+**Final version, 2026-11-29.** It says how the system works and why it is
+shaped that way. It was first written before the pipeline and corrected
+with each increment; where the build differs from the first plan, the
+section says "as built". The numbers are those of the real export and can
+be regenerated ([results.md](results.md)). Sources: the task in `requirements/`, what the data says in
 [data-findings.md](data-findings.md), what the user needs in
 [customer.md](customer.md), and the reasons in [decisions.md](decisions.md).
 
@@ -40,12 +41,16 @@ The backend has one module per concern:
 
 | Module | Owns |
 | --- | --- |
-| `core` (plain functions, no framework) | parsing, money, validation, invoice versions, posting rules, matching rules |
-| `db` | Sequelize models, the tenant transaction helper, migrations |
-| `pipeline` | runs, stages, resume, the worker |
-| `decisions` | the queue, the effect preview, applying a decision |
+| `core` (plain functions, no framework) | parsing, money, validation, invoice versions, posting rules, matching rules, what an answer to a question may be |
+| `db` | Sequelize models, the tenant transaction helper, the migration runner |
+| `pipeline` | runs, the six stages, resume, the batched writes |
+| `jobs` | the queue, the worker, retries, the lock per tenant |
+| `decisions` | the questions, the preview of an answer, applying and changing it |
 | `reports` | balances, open items, quality, lineage, the results file |
-| `health` | liveness |
+| `books`, `quality`, `lineage`, `loads` | the API over the reports and the loads |
+| `http` | roles, validation of input, the one shape of an error, the API description |
+| `verify` | the fourteen checks of the result |
+| `startup`, `health`, `logging` | the check for the export, liveness and readiness, structured logs |
 
 A rule about accounting or about the data lives in `core` and can be tested
 with a table of inputs and outputs. Everything else arranges calls to it.
@@ -112,8 +117,9 @@ made once is found again after any re-run and on the next export.
 ### History is append-only
 
 Raw rows, invoice versions and journal entries are inserted and never
-changed or deleted. Three things are written exactly once after insert: a
-raw row's outcome, a run's and a stage's status, and a decision's choice.
+changed or deleted. Two things are written exactly once after insert: a
+raw row's outcome, and a run's and a stage's status. A decision's current
+answer can be replaced; every answer ever given is kept beside it.
 A correction to the books is always two new entries: a reversal that names
 the entry it reverses, and the new entry.
 
@@ -276,10 +282,24 @@ rather than to the nearest rule.
   its code expects.
 - **A bad file.** A missing column, an unreadable encoding or broken JSON
   fails the Land stage before anything else is written. The message names
-  the file, what was expected and what was found. A bad row, in contrast,
+  the file, what was expected and what kind of thing was wrong, never the
+  text that was found. A bad row, in contrast,
   is rejected on its own and the load continues.
 - **What the customer sees.** That it failed, where, why, that nothing is
   half-booked, and one button: try again.
+- **Starting.** One command builds, migrates, loads the first export and
+  serves the interface. Without the export the application says which
+  files are missing and does not start; a restart loads nothing twice.
+
+### How long a load takes
+
+As built, a stage decides row by row in memory and writes in a few
+statements of up to 500 rows each, inside its one transaction. The first
+export (3,514 rows, 1,690 invoices, 1,362 bank transactions) loads in 2.7
+seconds with 1,031 statements. Before that change it took 19.0 seconds
+and 18,867 statements, one or more per row. The tables a stage wrote are
+analysed after it, so the next stage's queries are planned on real
+counts.
 
 ### Logging
 
@@ -300,10 +320,18 @@ in a logged object.
 
 - The data is in a local database and in the mounted folder; nothing else
   stores it and nothing sends it anywhere.
-- Two roles, enforced in the API: `finance_lead` reads everything and
-  decides; `tax_advisor` reads the books, the open items and the lineage,
-  sees bank account numbers masked to their last four characters, and
-  cannot decide.
+- Two roles, enforced in the API: `finance_lead` reads everything, starts
+  loads and decides; `tax_advisor` reads the books, the open items and the
+  lineage, and cannot start or decide anything.
+- As built, no bank account number is shown to the tax advisor at all:
+  the books, the open items and the lineage name partners by number and
+  sources by file and line. The first plan masked the numbers to their
+  last four characters; there turned out to be nothing to mask. The
+  questions, which only the finance lead sees, show what is needed to
+  answer them.
+- Input is checked at the edge of the API (types, ranges, dates), and
+  every refusal has the same shape: a code, a sentence, and the fields
+  concerned.
 - There is no sign-in in this version. The role is chosen in the interface,
   sent with every call in the header `x-role`, and the system is reachable
   only from its own machine. A call without a role is refused (401); a
@@ -326,6 +354,10 @@ stored as a mapping; the mapping is what posts. The model never writes to
 the books, sees only the description text and the chart, and could be
 measured by how often its proposal is accepted unchanged.
 
+As built, this is unchanged: nothing calls a model. The questions that a
+model would otherwise have guessed at are the 47 the finance lead is
+asked, each with its evidence and, where a rule can give one, a proposal.
+
 ## 10. Alternatives rejected
 
 | Alternative | Why not |
@@ -341,25 +373,63 @@ measured by how often its proposal is accepted unchanged.
 | Storing only parsed values | The raw row is the evidence and costs little. |
 | A separate web server for the interface | One origin, one port, one command. |
 
-## 11. What changes as the customer and the data grow
+## 11. How it is checked
 
-- **More customers.** Tenant isolation is already in every table. What is
-  specific to Nordlicht today (the file names, the column names, the
-  description mappings) becomes a per-tenant import profile; `core` already
-  takes these as inputs.
+A claim in this document is backed by something that runs.
+
+| What | How | State |
+| --- | --- | --- |
+| The five guarantees of section 1 | `npm run verify`: loads the export into a database of its own and runs fourteen checks, among them that every entry balances, that the bank account in the books agrees with the statement to the cent, that everything that waits is accounted for, and that loading everything a second time changes nothing | 14 of 14 pass |
+| The rules | tables of inputs and outputs for every pure function in `core` | 797 tests |
+| What else needs no database | logging, the check of input, the shape of an error, the settings | 127 tests |
+| The database and the queue | tests against real PostgreSQL and Redis, each test file in a database of its own: constraints, the balance trigger, tenant isolation, a load killed and taken over, two loads of one tenant | 442 tests |
+| The interface | each screen in its loading, error, empty and filled state, and each action | 132 tests |
+| That the tests would notice a wrong rule | mutation testing of `core`: 2,027 small changes to the code, each run against the tests | 97.73 percent noticed; the 46 others are named, each with the reason no test can tell it apart (D97) |
+| That every line runs in a test | coverage, with a gate at 90 percent | 100 percent in both applications |
+| The numbers of the result | `npm run results` writes [results.md](results.md) from the same load, counts and totals only | regenerated for the hand-in |
+
+What is not checked by a machine: that the posting rules are the right
+ones for this company. They are the customer's chart and the tax
+advisor's judgement, written down so both can read them (section 5).
+
+## 12. What changes as the customer and the data grow
+
+Today: one customer, 3,659 rows in six files, 7,014 journal lines, a
+first load in under 3 seconds, every balance summed on request. Below is
+what bends first as each of these grows, and what is already in place
+for it.
+
+- **More customers.** Tenant isolation is already in every table and
+  enforced by the database. What is specific to Nordlicht today (the file
+  names, the column names, the description mappings) becomes an import
+  profile per tenant; `core` already takes these as inputs. The posting
+  rules name accounts of one chart (SKR04); a second chart is a second
+  set of rule rows, not new code.
 - **Other source systems.** One adapter per system turns its export into
   the same typed rows. Everything after the Parse stage is unchanged.
-- **Larger files.** Reading becomes streaming and landing uses `COPY`;
-  stages work in chunks with their position stored in `run_stage`, so a
-  resume continues inside a stage, not at its start.
+- **Larger files.** The first limit is memory: a stage reads a batch's
+  rows at once. At some hundred thousand rows reading becomes streaming,
+  landing uses `COPY`, and a stage works in chunks with its position
+  stored in `run_stage`, so a resume continues inside a stage, not at its
+  start. The writes are batched already (section 7).
 - **Many loads at once.** More worker containers of the same image; the
-  queue and the tenant lock already allow it.
+  queue and the lock per tenant already allow it, and two tenants never
+  wait for each other.
 - **Large books.** `journal_line` is partitioned by tenant and year;
   balances that are summed on every request today become maintained
-  totals, still verifiable against the lines.
-- **Real users.** Sign-in, roles per person, and an audit record of who
-  looked at what.
+  totals, still verifiable against the lines. The lists are paged by the
+  server already.
+- **Many questions.** 33 of the 47 questions are single payments. With
+  ten times the data that is the screen that stops working first: the
+  questions need grouping by partner, and an answer that applies to all
+  of one kind.
+- **Free-text descriptions.** 18 descriptions cover every supplier
+  invoice today. In the thousands, a rule table no longer does; that is
+  where a model proposes and a person approves (section 9).
+- **Real users.** Sign-in, roles per person, and a record of who looked
+  at what and who decided what, by name.
 - **Handing over to the tax advisor.** An export in the format their
   software reads, built on the same journal.
 - **Operations.** Run status and failures to monitoring; backups; a
-  documented recovery for a failed migration.
+  documented recovery for a failed migration; the schema change run as
+  its own step before the new version starts, not by the application.

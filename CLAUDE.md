@@ -14,8 +14,8 @@ Agents" (plan first, one reviewed increment per commit, gates before every
 review, adversarial verification), with the product rules of my day job
 (explicit states, nullable fields, guards never loosened).
 
-**Status (2026-11-29): bootstrap (P0).** Both applications generated and
-reduced, gates and the one-command run in place; no pipeline yet. Time box:
+**Status (2026-11-29): built.** Every increment of plan.md is done except
+the rehearsal (Z2); the browser smoke test (Q2) was cut. Time box:
 2 to 3 days. Hand-in date: not confirmed (plan.md section 5 assumes
 2026-12-01). Repository: `github.com/wasswarichard/ingestion-engine`.
 
@@ -292,8 +292,7 @@ Do not ask; apply the rule.
   `react`, `react-dom`, `react-router-dom`, `@tanstack/react-query`,
   `@mantine/core`, `@mantine/hooks` and its PostCSS preset (the component
   library I know best; owner, 2026-11-29), `@tabler/icons-react`,
-  `@mantine/notifications` and `@mantine/modals` when the first screen
-  needs them,
+  `@mantine/notifications`,
   `vite`, `typescript`, `vitest`, `@vitest/coverage-v8`, `supertest`,
   `jsdom` and `@testing-library/react` (render components in tests),
   `oxlint`, `prettier`, `@stryker-mutator/*`. Anything else needs its

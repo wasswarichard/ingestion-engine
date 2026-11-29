@@ -200,6 +200,14 @@ describe('splitBankJson', () => {
     expect(splitBankJson(text)).toMatchObject({ ok: false, reason });
   });
 
+  it('says that a file is not JSON without repeating any of its text', () => {
+    expect(splitBankJson('Erika Muster owes nothing')).toEqual({
+      ok: false,
+      reason: 'not_json',
+      detail: 'it is not valid JSON',
+    });
+  });
+
   it.each([
     ['null'],
     ['42'],

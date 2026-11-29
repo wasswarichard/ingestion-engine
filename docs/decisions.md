@@ -5,6 +5,11 @@ and the alternative that was rejected. A decision is added in the same
 change that acts on it. Nothing here is rewritten later: a decision that is
 reversed gets a new entry that names the one it replaces.
 
+The one exception is the final read-through (D100). Where a decision was
+later replaced, or states something that the finished system shows to be
+different, it gained a last line starting "Read at the end". The text
+above that line is as it was written.
+
 ## D01 — The stack follows the job description (2026-11-29)
 
 TypeScript, Node.js, React and PostgreSQL.
@@ -42,6 +47,8 @@ makes sense, reviewed, never edited after it is merged. Never
   hand-written ones work against the tool. Plain SQL with no ORM: my first
   proposal, overruled; see the agent log.
 
+- **Read at the end (D100):** "never edited" means never changed in what it does. The first migrations were renamed (D58) and given comments (D74) after they were merged.
+
 ## D04 — Both applications start from the official generators (2026-11-29)
 
 `nest new backend` and `npm create vite -- --template react-ts`.
@@ -70,6 +77,8 @@ makes sense, reviewed, never edited after it is merged. Never
   the browser provably talks to one host only.
 - **Rejected:** a separate web server container. More moving parts for the
   reviewer's one command.
+
+- **Read at the end (D100):** it is one image and one published port. Since D70 the same image also runs as the worker, and Compose starts four containers.
 
 ## D07 — The export is not committed (2026-11-29)
 
@@ -125,6 +134,8 @@ integers scaled by 10,000, one rounding function (half-up).
 - **Rejected:** `NUMERIC` with a decimal library. Correct as well, but one
   more dependency and two representations to convert between.
 
+- **Read at the end (D100):** the rounding is not half-up: a half goes away from zero (D34).
+
 ## D11 — History is append-only (2026-11-29)
 
 A journal entry, an invoice version and a raw row are never updated or
@@ -164,6 +175,8 @@ nothing else.
 - **Reason:** without real authentication (left out, stated) the system must
   not be reachable from another machine.
 
+- **Read at the end (D100):** since D66 Redis is published on localhost too.
+
 ## D15 — `requirements/` and `export/` (2026-11-29)
 
 The task as written by Agent F is in `requirements/`; the data is in
@@ -192,6 +205,8 @@ and under "Left out" in `plan.md`.
   quietly adjusted to match the result would hide exactly what the reader
   wants to see: what was intended and what was cut.
 
+- **Read at the end (D100):** the differences are listed in the README under "Left out".
+
 ## D18 — The `corrected` row is the valid version of an invoice (2026-11-29)
 
 Where one invoice number has an `open` and a `corrected` row with different
@@ -205,6 +220,8 @@ amounts, the `corrected` row replaces the other, whatever their order.
 - **Limit:** a correction that arrives after the invoice was paid at the old
   amount (5 in the second export) is booked, and the resulting difference is
   the finance lead's decision.
+
+- **Read at the end (D100):** of the 5 corrections in the second export, 4 arrive after the invoice was paid in full and are decisions; the fifth was half paid and stays a part payment.
 
 ## D19 — A lower payment is a partial payment, not a discount (2026-11-29)
 
@@ -229,6 +246,8 @@ exports.
 - **Rejected:** a default account for whatever is unclear. It would make the
   books look complete while hiding 141 unreviewed invoices.
 
+- **Read at the end (D100):** 141 is the count from profiling. As built, 136 invoices wait for an account (results, section 3).
+
 ## D21 — What is not derivable is booked as exported and noted (2026-11-29)
 
 260 outgoing invoices carry 7 percent VAT, and 11 zero-rated invoices go to
@@ -239,6 +258,8 @@ system had them and listed for the tax advisor.
   to make what is questionable visible. Changing a tax rate is not a
   decision a migration tool may take.
 - **Rejected:** "fixing" the rate or refusing the rows.
+
+- **Read at the end (D100):** a separate list for the tax advisor was not built. Both are visible as the bookings under rule `OUT-07` and as a finding on the partner. Listed under "Left out".
 
 ## D22 — What needs a decision waits; it is not booked with a guess (2026-11-29)
 
@@ -255,6 +276,8 @@ the bank total as "booked plus waiting".
   made, and the pipeline must be able to continue after each one.
 - **Rejected:** booking with the proposed account and a "provisional" flag.
 
+- **Read at the end (D100):** as built, 136 invoices wait for five accounts, and the real export raises 47 decisions, 33 of them one per payment without an invoice (D68).
+
 ## D23 — A decision is applied by the pipeline's own steps (2026-11-29)
 
 Applying a decision stores the choice and then runs the Post and Match
@@ -264,6 +287,8 @@ steps for the items it unlocks, in one transaction.
   idempotent. A second code path for "decided" bookings would be a second
   place to get them wrong, and to book them twice.
 - **Rejected:** decision handlers that write journal entries directly.
+
+- **Read at the end (D100):** applying a decision runs three steps: Post, Match and Decide.
 
 ## D24 — One export is one batch; the second is started by the finance lead (2026-11-29)
 
@@ -287,6 +312,8 @@ advisory lock per tenant ensures one load at a time, and a run found
   blocked forever.
 - **Rejected:** a queue service (one more thing to run and to explain); a
   "running" flag alone (a crash would leave it set).
+
+- **Read at the end (D100):** replaced by D66 and D70: loads run as jobs on a queue, in a worker of their own. The lock per tenant stays.
 
 ## D26 — Open items are computed from the journal, not stored (2026-11-29)
 
@@ -378,6 +405,8 @@ applied migrations, and later every run and stage write a line.
   dependency would add nothing I need. Logging SQL in development: the
   habit ends up in a shared log sooner or later.
 
+- **Read at the end (D100):** every run and stage writes a line; it is built.
+
 ## D32 — A value that does not fit its format is refused, not interpreted (2026-11-29)
 
 An amount is read only as German format with exactly two decimals
@@ -422,6 +451,8 @@ cent, and exactly half a cent goes away from zero.
   cancel. Away from zero, they always do; a test proves it.
 - **Rejected:** banker's rounding (harder to explain to a finance lead,
   and not what they expect on an invoice).
+
+- **Read at the end (D100):** three functions round (`convertToEur`, `shareOf`, `vatOn`), all through one private function, `divideRounded`.
 
 ## D35 — The CSV parser is a library; line numbers are counted by us (2026-11-29)
 
@@ -480,6 +511,8 @@ line.
 - **For unexpected errors** (not written for the user) only the kind of
   error is logged, because such a message may quote a statement or a value.
 
+- **Read at the end (D100):** one message did repeat text of the file: for a bank file that is not JSON, the parser's own message was passed on, and it quotes a few characters. Found in the final read-through and changed to a fixed sentence (D100).
+
 ## D39 — The bank statement is split by walking its text (2026-11-29)
 
 `JSON.parse` checks the file and gives the values; a walk over the text
@@ -492,6 +525,8 @@ transactions, the file is refused.
 - **Not landed:** the statement's two header fields (the company's own
   account number and currency). No row depends on them yet; they are read
   when the bank stage needs them.
+
+- **Read at the end (D100):** the bank stage as built does not read them.
 
 ## D40 — A row's values are split once, at landing, and stored beside its text (2026-11-29)
 
@@ -508,6 +543,8 @@ be split. The write-once trigger covers it like the text.
 - **Rejected:** storing the header on the file and re-splitting each line in
   every stage; reading the file from disk again after landing (the database
   is the source once a file is landed).
+
+- **Read at the end (D100):** the migration is `raw-record-fields`; it lost its number in D58.
 
 ## D41 — A row is rejected only when it cannot be used; otherwise it is loaded and reported (2026-11-29)
 
@@ -558,7 +595,7 @@ wrong.
 A VAT id must be the country's two letters followed by 8 to 12 letters or
 digits, and match the partner's country.
 
-- **Reason:** that catches what is in this data (`DE12345`, `n/a`) with a
+- **Reason:** that catches what is in this data (a value far too short to be one, `n/a`) with a
   rule that fits in one line. Whether an id really exists can only be
   answered by the tax authority's service, which this system does not call.
 - **Left out, stated:** per-country formats and online validation.
@@ -612,6 +649,8 @@ does not fit its direction.
   increment).
 - **On the real export nothing is rejected:** all 1,877 rows become a
   version or a duplicate.
+
+- **Read at the end (D100):** 25 rows carry the finding and 24 invoices wait for the decision (results, sections 2 and 3). How the cent is booked is D65.
 
 ## D48 — An invoice's partner is part of its identity (2026-11-29)
 
@@ -710,6 +749,8 @@ first four keep the names `001` to `004` they were merged under.
   records as applied. Renaming a merged migration would make every existing
   database try to apply it again.
 
+- **Read at the end (D100):** the second half is replaced by D58: the first four were renamed too.
+
 ## D56 — Comments say why, and only where the code cannot (2026-11-29)
 
 A comment stays when it states a rule, a trap or a decision; it goes when
@@ -718,6 +759,8 @@ it restates the code. No long header at the top of a file.
 - **Reason:** the reasoning already lives in this log. Repeating it above
   every function made the code longer to read without saying more, and a
   comment that paraphrases code goes stale the first time the code changes.
+
+- **Read at the end (D100):** replaced by D74.
 
 ## D57 — The books are checked by a command anyone can run (2026-11-29)
 
@@ -742,6 +785,8 @@ fails.
 - **Rejected:** verifying inside the test suite only (a reviewer would have
   to read tests); checking against the application's live database (a
   check that can be affected by what a user just did proves less).
+
+- **Read at the end (D100):** bank rows are checked since D61, and the second-run check compares content since D76.
 
 ## D58 — The first four migrations are renamed after all (2026-11-29)
 
@@ -785,6 +830,8 @@ account. Nothing else is matched.
 - **Rejected:** a score for "probably this invoice"; treating a lower
   payment as a cash discount.
 
+- **Read at the end (D100):** how each is resolved: D67 (dollars), D68 and D75 (no usable invoice number).
+
 ## D60 — An overpayment is booked; what happens to it is asked (2026-11-29)
 
 The payment is booked in full: the invoice is settled and the excess is
@@ -827,6 +874,8 @@ decision is stored as an account mapping that names the decision.
 - **Checked:** `verify` fails if anything waits for an account or for the
   cent and no decision of the same tenant exists for it.
 
+- **Read at the end (D100):** this check was replaced by the wider one of D75.
+
 ## D63 — The preview is the decision itself, rolled back (2026-11-29)
 
 "What will this do" is answered by applying the decision in a transaction
@@ -836,6 +885,8 @@ and rolling it back. There is no second implementation that estimates.
   A test compares preview and effect field by field.
 - **Cost:** a preview takes as long as applying, because it runs the Post
   and Match steps. Measured and revisited in P1.
+
+- **Read at the end (D100):** the preview was not measured on its own. It runs the same three steps as applying (Post, Match, Decide), which D79 made fast.
 
 ## D64 — An answer can be replaced; nothing is lost (2026-11-29)
 
@@ -976,6 +1027,8 @@ trusted with:
   30 seconds. Shorter is a setting; a load that takes seconds does not
   need it.
 
+- **Read at the end (D100):** 1,690 invoices and 43 decisions are the first export alone; with the second, 1,770 and 47.
+
 ## D71 — One process migrates; the others wait (2026-11-29)
 
 The application applies migrations when it starts. The worker and the
@@ -1036,6 +1089,8 @@ described with `@nestjs/swagger` and served at `/api/docs`.
   validation stays with zod (`CLAUDE.md`, API and UI); the two are joined when
   the first endpoint with a body is built (A1).
 
+- **Read at the end (D100):** this replaces D56. The two descriptions of the API were joined in D85.
+
 ## D75 — Everything that waits is accounted for (2026-11-29)
 
 Replaces the check "everything that waits for a decision has one", which
@@ -1059,6 +1114,8 @@ now one of three things, or the check fails:
   the check green.
 - **A payment that can be matched is matched**, even when a partner was
   decided for it: the decision only applies while no rule can place it.
+
+- **Read at the end (D100):** this replaces the check of D62.
 
 ## D76 — "A second load changes nothing" compares content (2026-11-29)
 
@@ -1118,6 +1175,8 @@ and its tests.
   no report yet (B10); the interface's fixed company name and unchecked
   response (U1); a path segment that could carry a customer's value in
   the request log (A1).
+
+- **Read at the end (D100):** closed later: the merged partner in D83, the checked response in D90. Still open: the request log writes the path as sent, so an invoice number in the address of a lineage call reaches the log. It is an id, not a name or an account number. Listed under "Left out".
 
 ## D79 — A stage decides row by row and writes in a few statements (2026-11-29)
 
@@ -1311,6 +1370,8 @@ read with one small hook. The role is sent with every call in `x-role`.
 - **Rejected:** `react-router-dom` for one screen; it returns when there
   are views to route between (U2).
 
+- **Read at the end (D100):** the "no router" part is replaced by D91; the view is the path, and the search parameters hold who is looking and the page.
+
 ## D89 — The interface is built with Mantine (2026-11-29)
 
 At the owner's request, after a first version in plain HTML and CSS.
@@ -1357,6 +1418,8 @@ At the owner's request. Three conventions:
   first screen that needs each (U2, U3), not before: none of U1's lists
   can grow.
 
+- **Read at the end (D100):** taken up later: routing in D91, pagination in D92, notifications and the dialog in D94.
+
 ## D91 — The interface has addresses, and the server answers them (2026-11-29)
 
 `react-router-dom` now that there are views: `/` (overview), `/books`,
@@ -1388,6 +1451,8 @@ N"; every control has a label; a phone shows fewer page numbers.
   so the table does not jump.
 - **Used by** an account's lines and the open items; nothing else in the
   interface can grow.
+
+- **Read at the end (D100):** since D94 the queue of questions uses the same pager.
 
 ## D93 — Open items are paged by the server, with the totals of everything (2026-11-29)
 
@@ -1431,6 +1496,8 @@ answer" in that dialog changes anything.
   answer. The dialog is Mantine's own `Modal`.
 - **The tax advisor's view of this screen makes no call** and says whose
   part it is.
+
+- **Read at the end (D100):** the addresses are `/decisions` and `/decisions/:id`.
 
 ## D95 — The one command loads the first export; a later one is started by a person (2026-11-29)
 
@@ -1523,3 +1590,75 @@ behaves the same. By reason:
   in the working agreement from the start.
 - **The report** (`backend/reports/mutation/`) is generated and not
   committed.
+
+## D98 — The browser smoke test is cut (2026-11-29)
+
+One automated test that drives a browser through the whole system was
+planned as the last quality increment and named first on the cut line. It
+is not built.
+
+- **Reason:** time, and it would repeat what is covered. The API is tested
+  through HTTP against real PostgreSQL and Redis; every screen has tests
+  for its states and actions; and every screen was tried by hand in a
+  browser at three widths in the increment that built it.
+- **What is lost:** nothing proves by machine that the built interface
+  and the API still fit together after a change. The rehearsal from a
+  fresh clone does it once, by hand.
+- **Nothing else on the cut line was cut.**
+
+## D99 — The transcript is handed in without what the tools read and returned (2026-11-29)
+
+The session in which the system was built is in `docs/agent-log/`: every
+message I typed, every answer of the agent in words, and one line per
+tool call with its stated purpose. The inputs and outputs of the tools are
+not in it.
+
+- **Reason:** the outputs are where the customer's data is. The agent
+  read the export to profile it (D09), so command output holds names,
+  e-mail addresses and bank account numbers. Removing them value by value
+  from 22 megabytes of output cannot be shown to be complete; leaving the
+  output out can.
+- **Then scrubbed:** paths outside this project, e-mail addresses and the
+  names of other projects of mine are replaced by a word in angle
+  brackets.
+- **Then checked:** the transcript and every other document were searched
+  for each of the 770 distinct names, contact persons, e-mail addresses,
+  bank account numbers and VAT ids of the export. The search found one
+  hit, in this log: an invalid VAT id quoted as an example in an earlier
+  decision. It is replaced by a description.
+- **What a reader loses:** the diffs and the command output. The diffs
+  are the pull requests, one per increment; the output of the gates is
+  quoted in each pull request.
+- **The agent's reasoning between messages is not in it either.** It is
+  not part of what the agent said to me, and I did not review it.
+
+## D100 — The decision log was read through at the end, and corrected by adding (2026-11-29)
+
+Before the hand-in, a reader with no part in writing this log compared
+every decision with the code and with the generated results, and reported
+where the log no longer held. It found 45 places.
+
+- **How they were corrected:** by a last line on the decision, "Read at
+  the end", that says what is true now. Nothing above such a line was
+  changed, so the log still shows what was believed when each decision
+  was made. 31 decisions carry such a line.
+- **What the places were:** a decision replaced later without saying so
+  (7); a number from profiling or from the first export where the
+  finished system gives another (7); a name that changed (4); "later" for
+  something since built, or a promise not kept (11); two places that said
+  opposite things (5); and wording only someone who was there would
+  understand.
+- **One was not about the log but about the code.** D38 says a message
+  about a bad file never repeats text of the file. For a bank file that is
+  not JSON it did: the parser's own message was passed on, and it quotes
+  about ten characters around the error. It is now the fixed sentence "it
+  is not valid JSON", with a test.
+- **Two promises were not kept and are now listed under "Left out":** the
+  list of notes for the tax advisor (D21), and an invoice number in the
+  address of a call reaching the request log (D78).
+- **Not changed:** who "I" is. In the early decisions "my first proposal"
+  is the agent's (D03, D04); from the reader's side, "I" everywhere else
+  is the developer. "The owner" in the later decisions is also the
+  developer, and "the working agreement" is `CLAUDE.md`. The increment
+  ids (P1, A1, B9, B10, U1 to U3) are those of `plan.md`.
+

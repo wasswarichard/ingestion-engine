@@ -17,8 +17,10 @@ How AI agents were used to build this, written as the work happens.
 - **How I check it:** the gates (typecheck, lint, tests, coverage
   thresholds, later the reconciliation check on the real export), the seven
   review lenses in CLAUDE.md section 6, and reading the diff.
-- **Transcripts:** exported into `docs/agent-log/` at the end, after a
-  scrub for export rows.
+- **Transcripts:** the session is in [agent-log/](agent-log/README.md),
+  one file per increment: what I typed, what the agent answered, and one
+  line per tool call. What the tools read and returned is left out, and
+  the rest was searched for every value of the export (entry 33).
 
 ## Entries
 
@@ -850,3 +852,43 @@ will not be later.
   started at the same moment can pick up Stryker's working copy and
   report failures that are not there. One of the agents saw it once. Run
   one after the other.
+
+### 33. The documents, and what the final read found (Z1, 2026-11-29)
+
+- **The transcript was the part that could have gone wrong.** The session
+  file is 22 megabytes and most of it is tool output: files read, commands
+  run, and in the first hours the export itself. The agent proposed not to
+  scrub that but to leave it out, and to keep what was said (D99). I get
+  to decide that at review; it built it that way so that I could look.
+- **The scrub was checked by a second script, not by reading.** It reads
+  the export, collects 770 distinct names, addresses, account numbers and
+  VAT ids, and searches every document for each. It prints kinds and
+  counts, never a value.
+- **That check found something in a file the agent had written days
+  before:** an invalid VAT id from the export, quoted as an example in a
+  decision. It had been committed and pushed. The agent replaced it with
+  a description and told me, because the repository is public and the
+  earlier commits still hold it.
+- **The design document claimed something that was never built.** It said
+  the tax advisor sees account numbers masked to four characters. No view
+  of the tax advisor shows an account number, so there is nothing to
+  mask. The agent found it by looking for the masking code, which exists
+  only in the logger, and wrote the section as built.
+- **A second reader went through the decision log.** A separate agent,
+  with no part in writing it and no right to change it, compared all 97
+  decisions with the code and the generated results and reported what no
+  longer holds. It found 45 places: decisions replaced later without
+  saying so, numbers from profiling where the finished system gives
+  others, "later" for things since built. They are corrected by a line
+  added to each decision, not by rewriting it (D100).
+- **One of its findings was in the code.** A decision said that a message
+  about a bad file never repeats the file's text. The reader ran the
+  parser on a made-up string and showed that the message for a broken
+  bank file quotes about ten characters of it. That message is shown to
+  the finance lead and stored with the run. It is now a fixed sentence,
+  with a test.
+- **Two promises in the log were never built.** They are now under "Left
+  out" instead of standing as if done.
+- **The customer document was not edited.** It says of itself that it is
+  left as written; the five places where the build differs are listed in
+  the README under "Left out".
